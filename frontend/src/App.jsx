@@ -1,0 +1,144 @@
+import './App.css'
+import { useState } from 'react'
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+} from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import L from 'leaflet'
+
+const ambulanceIcon = L.divIcon({
+  html: '🚑',
+  className: 'ambulance-marker',
+  iconSize: [40, 40],
+  iconAnchor: [20, 20],
+})
+
+const hospitalIcon = L.divIcon({
+  html: '🏥',
+  className: 'hospital-marker',
+  iconSize: [40, 40],
+  iconAnchor: [20, 20],
+})
+
+function App() {
+  const [routeStarted, setRouteStarted] = useState(false)
+  const [route, setRoute] = useState(null)
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <h1>🚑 ResQRoute</h1>
+          <p>Emergency Vehicle Traffic Coordination System</p>
+        </div>
+
+        <div className="status">
+          <span className="status-dot"></span>
+          System Online
+        </div>
+      </header>
+
+      <main className="dashboard">
+        <section className="controls">
+          <h2>Emergency Route</h2>
+
+          <div className="input-group">
+            <label>Ambulance Location</label>
+            <input
+              type="text"
+              placeholder="Enter starting location"
+            />
+          </div>
+
+          <div className="input-group">
+            <label>Hospital Destination</label>
+            <input
+              type="text"
+              placeholder="Enter hospital destination"
+            />
+          </div>
+
+          <button
+            className="route-button"
+            onClick={() => setRouteStarted(true)}
+          >
+            🚨 Start Emergency Route
+          </button>
+
+          <div className="info-cards">
+            <div className="info-card">
+              <span>🚦</span>
+              <div>
+                <small>Traffic</small>
+                <strong>Normal</strong>
+              </div>
+            </div>
+
+            <div className="info-card">
+              <span>⏱️</span>
+              <div>
+                <small>ETA</small>
+                <strong>-- min</strong>
+              </div>
+            </div>
+
+            <div className="info-card">
+              <span>🛣️</span>
+              <div>
+                <small>Route</small>
+                <strong>
+                  {routeStarted ? 'Route Active' : 'Not started'}
+                </strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="map-container">
+          <MapContainer
+            center={[12.9716, 77.5946]}
+            zoom={12}
+            className="map"
+          >
+            <TileLayer
+              attribution="&copy; OpenStreetMap contributors"
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+
+            <Marker
+              position={[12.9716, 77.5946]}
+              icon={ambulanceIcon}
+            >
+              <Popup>
+                🚑 Ambulance Location
+              </Popup>
+            </Marker>
+
+            <Marker
+              position={[12.9352, 77.6245]}
+              icon={hospitalIcon}
+            >
+              <Popup>
+                🏥 Hospital Destination
+              </Popup>
+            </Marker>
+
+            {route && (
+              <Polyline
+                positions={route}
+                color="red"
+                weight={6}
+              />
+            )}
+          </MapContainer>
+        </section>
+      </main>
+    </div>
+  )
+}
+
+export default App
