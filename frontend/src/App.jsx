@@ -1,11 +1,12 @@
 import './App.css'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   MapContainer,
   TileLayer,
   Marker,
   Popup,
   Polyline,
+  useMap,
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
@@ -24,15 +25,64 @@ const hospitalIcon = L.divIcon({
   iconAnchor: [20, 20],
 })
 
+function FitRoute({ route }) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (route) {
+      map.fitBounds(route, {
+        padding: [40, 40],
+      })
+    }
+  }, [route, map])
+
+  return null
+}
+
 function App() {
   const [routeStarted, setRouteStarted] = useState(false)
   const [route, setRoute] = useState(null)
   const [eta, setEta] = useState(null)
   const [distance, setDistance] = useState(null)
 
+  const [startCoordinates, setStartCoordinates] = useState(null)
+  const [hospitalCoordinates, setHospitalCoordinates] = useState(null)
+
+  const [startLocation, setStartLocation] = useState('')
+  const [hospitalLocation, setHospitalLocation] = useState('')
+
+  const geocodeLocation = async (location) => {
+    const url =
+      `https://nominatim.openstreetmap.org/search` +
+      `?q=${encodeURIComponent(location)}` +
+      `&format=jsonv2` +
+      `&limit=1` +
+      `&countrycodes=in`
+
+    const response = await fetch(url)
+    const data = await response.json()
+
+    if (data.length === 0) {
+      throw new Error(`Location not found: ${location}`)
+    }
+
+    return [
+      parseFloat(data[0].lat),
+      parseFloat(data[0].lon),
+    ]
+  }
+
   const getRoute = async () => {
-    const start = [12.9716, 77.5946]
-    const end = [12.9352, 77.6245]
+    if (!startLocation || !hospitalLocation) {
+      alert('Please enter both locations')
+      return
+    }
+
+    const start = await geocodeLocation(startLocation)
+    const end = await geocodeLocation(hospitalLocation)
+
+    setStartCoordinates(start)
+    setHospitalCoordinates(end)
 
     const url =
       `https://router.project-osrm.org/route/v1/driving/` +
@@ -87,17 +137,27 @@ function App() {
 
           <div className="input-group">
             <label>Ambulance Location</label>
+
             <input
               type="text"
               placeholder="Enter starting location"
+              value={startLocation}
+              onChange={(event) =>
+                setStartLocation(event.target.value)
+              }
             />
           </div>
 
           <div className="input-group">
             <label>Hospital Destination</label>
+
             <input
               type="text"
               placeholder="Enter hospital destination"
+              value={hospitalLocation}
+              onChange={(event) =>
+                setHospitalLocation(event.target.value)
+              }
             />
           </div>
 
@@ -155,28 +215,34 @@ function App() {
             zoom={12}
             className="map"
           >
+            <FitRoute route={route} />
+
             <TileLayer
               attribution="&copy; OpenStreetMap contributors"
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            <Marker
-              position={[12.9716, 77.5946]}
-              icon={ambulanceIcon}
-            >
-              <Popup>
-                🚑 Ambulance Location
-              </Popup>
-            </Marker>
+            {startCoordinates && (
+              <Marker
+                position={startCoordinates}
+                icon={ambulanceIcon}
+              >
+                <Popup>
+                  🚑 Ambulance Location
+                </Popup>
+              </Marker>
+            )}
 
-            <Marker
-              position={[12.9352, 77.6245]}
-              icon={hospitalIcon}
-            >
-              <Popup>
-                🏥 Hospital Destination
-              </Popup>
-            </Marker>
+            {hospitalCoordinates && (
+              <Marker
+                position={hospitalCoordinates}
+                icon={hospitalIcon}
+              >
+                <Popup>
+                  🏥 Hospital Destination
+                </Popup>
+              </Marker>
+            )}
 
             {route && (
               <Polyline
