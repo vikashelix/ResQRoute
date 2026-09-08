@@ -27,6 +27,45 @@ const hospitalIcon = L.divIcon({
 function App() {
   const [routeStarted, setRouteStarted] = useState(false)
   const [route, setRoute] = useState(null)
+  const [eta, setEta] = useState(null)
+  const [distance, setDistance] = useState(null)
+
+  const getRoute = async () => {
+    const start = [12.9716, 77.5946]
+    const end = [12.9352, 77.6245]
+
+    const url =
+      `https://router.project-osrm.org/route/v1/driving/` +
+      `${start[1]},${start[0]};${end[1]},${end[0]}` +
+      `?overview=full&geometries=geojson`
+
+    const response = await fetch(url)
+    const data = await response.json()
+
+    if (data.routes.length > 0) {
+      const coordinates = data.routes[0].geometry.coordinates
+
+      const leafletCoordinates = coordinates.map(
+        ([longitude, latitude]) => [latitude, longitude]
+      )
+
+      setRoute(leafletCoordinates)
+
+      const durationMinutes = Math.round(
+        data.routes[0].duration / 60
+      )
+
+      setEta(durationMinutes)
+
+      const distanceKm = (
+        data.routes[0].distance / 1000
+      ).toFixed(1)
+
+      setDistance(distanceKm)
+
+      setRouteStarted(true)
+    }
+  }
 
   return (
     <div className="app">
@@ -64,7 +103,7 @@ function App() {
 
           <button
             className="route-button"
-            onClick={() => setRouteStarted(true)}
+            onClick={getRoute}
           >
             🚨 Start Emergency Route
           </button>
@@ -82,7 +121,19 @@ function App() {
               <span>⏱️</span>
               <div>
                 <small>ETA</small>
-                <strong>-- min</strong>
+                <strong>
+                  {eta !== null ? `${eta} min` : '-- min'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="info-card">
+              <span>📏</span>
+              <div>
+                <small>Distance</small>
+                <strong>
+                  {distance !== null ? `${distance} km` : '-- km'}
+                </strong>
               </div>
             </div>
 
