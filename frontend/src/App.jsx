@@ -1,75 +1,142 @@
-import './App.css'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   MapContainer,
   TileLayer,
   Marker,
   Popup,
   Polyline,
-  useMap,
+  Circle,
 } from 'react-leaflet'
-import 'leaflet/dist/leaflet.css'
+
 import L from 'leaflet'
 
-// Ambulance marker
+import 'leaflet/dist/leaflet.css'
+import './App.css'
+
+import LocationSearch from './LocationSearch'
+
+// ========================================
+// CUSTOM MAP ICONS
+// ========================================
+
+// Ambulance icon
 const ambulanceIcon = L.divIcon({
-  html: '🚑',
-  className: 'ambulance-marker',
+  className: 'custom-map-icon',
+  html: `
+    <div
+      style="
+        font-size: 32px;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      🚑
+    </div>
+  `,
   iconSize: [40, 40],
   iconAnchor: [20, 20],
+  popupAnchor: [0, -20],
 })
 
-// Hospital marker
+// Hospital icon
 const hospitalIcon = L.divIcon({
-  html: '🏥',
-  className: 'hospital-marker',
+  className: 'custom-map-icon',
+  html: `
+    <div
+      style="
+        font-size: 32px;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      🏥
+    </div>
+  `,
   iconSize: [40, 40],
   iconAnchor: [20, 20],
+  popupAnchor: [0, -20],
 })
 
-// Automatically fit the map to the route
-function FitRoute({ route }) {
-  const map = useMap()
-
-  useEffect(() => {
-    if (route) {
-      map.fitBounds(route, {
-        padding: [40, 40],
-      })
-    }
-  }, [route, map])
-
-  return null
-}
+// Moving ambulance icon
+const movingAmbulanceIcon = L.divIcon({
+  className: 'custom-map-icon moving-ambulance',
+  html: `
+    <div
+      style="
+        font-size: 36px;
+        width: 48px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+      "
+    >
+      🚑
+    </div>
+  `,
+  iconSize: [48, 48],
+  iconAnchor: [24, 24],
+  popupAnchor: [0, -24],
+})
 
 function App() {
-  // Route state
-  const [routeStarted, setRouteStarted] = useState(false)
-  const [route, setRoute] = useState(null)
 
-  // Route information
-  const [eta, setEta] = useState(null)
-  const [distance, setDistance] = useState(null)
+  // ========================================
+  // LOCATION STATE
+  // ========================================
 
-  // Location coordinates
-  const [startCoordinates, setStartCoordinates] = useState(null)
-  const [hospitalCoordinates, setHospitalCoordinates] = useState(null)
+  const [start, setStart] = useState('')
+  const [destination, setDestination] = useState('')
 
-  // User input
-  const [startLocation, setStartLocation] = useState('')
-  const [hospitalLocation, setHospitalLocation] = useState('')
+  const [startCoordinates, setStartCoordinates] =
+    useState(null)
 
-  // Traffic information
-  const [trafficLevel, setTrafficLevel] = useState('Normal')
+  const [destinationCoordinates, setDestinationCoordinates] =
+    useState(null)
 
-  // Store all alternative routes
-  const [alternativeRoutes, setAlternativeRoutes] = useState([])
+  // ========================================
+  // ROUTE STATE
+  // ========================================
 
-  // Store which route was selected
-  const [selectedRouteIndex, setSelectedRouteIndex] = useState(null)
+  const [route, setRoute] = useState([])
+  const [routes, setRoutes] = useState([])
 
-  // Convert location name into coordinates
+  const [selectedRouteId, setSelectedRouteId] =
+    useState(null)
+
+  const [routeStarted, setRouteStarted] =
+    useState(false)
+
+  // ========================================
+  // AMBULANCE GPS STATE
+  // ========================================
+
+  const [ambulancePosition, setAmbulancePosition] =
+    useState(null)
+
+  // ========================================
+  // JUNCTION / DRIVER STATE
+  // ========================================
+
+  const [junctions, setJunctions] =
+    useState([])
+
+  const [driversAlerted, setDriversAlerted] =
+    useState(0)
+
+  // ========================================
+  // GEOCODING
+  // ========================================
+
   const geocodeLocation = async (location) => {
+
     const url =
       `https://nominatim.openstreetmap.org/search` +
       `?q=${encodeURIComponent(location)}` +
@@ -77,11 +144,22 @@ function App() {
       `&limit=1` +
       `&countrycodes=in`
 
-    const response = await fetch(url)
-    const data = await response.json()
+    const response =
+      await fetch(url)
+
+    if (!response.ok) {
+      throw new Error(
+        'Location search failed'
+      )
+    }
+
+    const data =
+      await response.json()
 
     if (data.length === 0) {
-      throw new Error(`Location not found: ${location}`)
+      throw new Error(
+        `Could not find location: ${location}`
+      )
     }
 
     return [
@@ -90,263 +168,451 @@ function App() {
     ]
   }
 
-  // Find the best route between ambulance and hospital
+  // ========================================
+  // GET ROUTE
+  // ========================================
+
   const getRoute = async () => {
-    if (!startLocation || !hospitalLocation) {
-      alert('Please enter both locations')
-      return
-    }
 
     try {
-      // Convert starting location to coordinates
-      const start = await geocodeLocation(startLocation)
 
-      // Convert hospital location to coordinates
-      const end = await geocodeLocation(hospitalLocation)
+      setRouteStarted(false)
+      setAmbulancePosition(null)
+      setRoutes([])
+      setRoute([])
 
-      // Save coordinates
-      setStartCoordinates(start)
-      setHospitalCoordinates(end)
+      // ------------------------------------
+      // START LOCATION
+      // ------------------------------------
 
-      // Ask OSRM for alternative driving routes
+      let startCoords =
+        startCoordinates
+
+      if (!startCoords) {
+
+        startCoords =
+          await geocodeLocation(start)
+      }
+
+      // ------------------------------------
+      // DESTINATION
+      // ------------------------------------
+
+      let destinationCoords =
+        destinationCoordinates
+
+      if (!destinationCoords) {
+
+        destinationCoords =
+          await geocodeLocation(
+            destination
+          )
+      }
+
+      setStartCoordinates(
+        startCoords
+      )
+
+      setDestinationCoordinates(
+        destinationCoords
+      )
+
+      // ------------------------------------
+      // OSRM ROUTING
+      // ------------------------------------
+
       const url =
         `https://router.project-osrm.org/route/v1/driving/` +
-        `${start[1]},${start[0]};${end[1]},${end[0]}` +
+        `${startCoords[1]},${startCoords[0]};` +
+        `${destinationCoords[1]},${destinationCoords[0]}` +
         `?overview=full&geometries=geojson&alternatives=true`
 
-      const response = await fetch(url)
-      const data = await response.json()
+      const response =
+        await fetch(url)
 
-      if (data.routes.length > 0) {
+      if (!response.ok) {
 
-        // --------------------------------
-        // TRAFFIC MODEL
-        // --------------------------------
+        throw new Error(
+          'Routing request failed'
+        )
+      }
 
-        // These are temporary simulated
-        // traffic conditions.
-        //
-        // Later we will replace this with
-        // real/predicted traffic data.
+      const data =
+        await response.json()
 
-        const trafficOptions = [
-          {
-            level: 'Low',
-            multiplier: 0.9,
-          },
-          {
-            level: 'Moderate',
-            multiplier: 1.2,
-          },
-          {
-            level: 'Heavy',
-            multiplier: 1.6,
-          },
-        ]
+      if (
+        !data.routes ||
+        data.routes.length === 0
+      ) {
 
+        throw new Error(
+          'No route found'
+        )
+      }
 
-        // --------------------------------
-        // CONVERT OSRM ROUTES
-        // --------------------------------
+      // ------------------------------------
+      // PROCESS ROUTES
+      // ------------------------------------
 
-        const routes = data.routes.map((osrmRoute) => {
+      const processedRoutes =
+        data.routes.map(
+          (osrmRoute, index) => {
 
-          const coordinates =
-            osrmRoute.geometry.coordinates
-
-          const leafletCoordinates =
-            coordinates.map(
-              ([longitude, latitude]) => [
-                latitude,
-                longitude,
-              ]
-            )
-
-
-          // Randomly simulate traffic
-          // for this route
-
-          const traffic =
-            trafficOptions[
-              Math.floor(
-                Math.random() *
-                trafficOptions.length
+            const routeCoordinates =
+              osrmRoute.geometry.coordinates.map(
+                ([longitude, latitude]) => [
+                  latitude,
+                  longitude,
+                ]
               )
-            ]
 
+            // --------------------------------
+            // AVERAGE ROUTE SPEED
+            // --------------------------------
 
-          // OSRM duration is in seconds.
-          //
-          // We adjust it according to
-          // simulated traffic.
+            const routeSpeed =
+              osrmRoute.distance /
+              osrmRoute.duration
 
-          const estimatedDuration =
-            osrmRoute.duration *
-            traffic.multiplier
+            // --------------------------------
+            // TRAFFIC SCORE
+            // --------------------------------
 
+            let trafficScore
 
-          return {
-            coordinates: leafletCoordinates,
+            if (routeSpeed >= 14) {
 
-            // Original OSRM distance
-            distance: osrmRoute.distance,
+              trafficScore =
+                Math.max(
+                  10,
+                  Math.round(
+                    50 -
+                    (routeSpeed - 14) * 4
+                  )
+                )
 
-            // Original OSRM duration
-            duration: osrmRoute.duration,
+            } else if (routeSpeed >= 8) {
 
-            // Simulated traffic
-            trafficLevel: traffic.level,
+              trafficScore =
+                Math.round(
+                  50 +
+                  (14 - routeSpeed) * 3.33
+                )
 
-            // Traffic multiplier
-            trafficMultiplier:
-              traffic.multiplier,
+            } else {
 
-            // Traffic-adjusted ETA
-            estimatedDuration:
+              trafficScore =
+                Math.min(
+                  100,
+                  Math.round(
+                    70 +
+                    (8 - routeSpeed) * 5
+                  )
+                )
+            }
+
+            // --------------------------------
+            // TRAFFIC MULTIPLIER
+            // --------------------------------
+
+            let trafficMultiplier
+
+            if (trafficScore < 40) {
+
+              trafficMultiplier = 1.6
+
+            } else if (
+              trafficScore < 70
+            ) {
+
+              trafficMultiplier = 1.2
+
+            } else {
+
+              trafficMultiplier = 0.9
+            }
+
+            // --------------------------------
+            // ESTIMATED DURATION
+            // --------------------------------
+
+            const estimatedDuration =
+              Math.max(
+                1,
+                Math.round(
+                  (osrmRoute.duration *
+                    trafficMultiplier) /
+                    60
+                )
+              )
+
+            return {
+              id: index,
+
+              coordinates:
+                routeCoordinates,
+
+              distance:
+                osrmRoute.distance,
+
+              duration:
+                osrmRoute.duration,
+
               estimatedDuration,
+
+              trafficScore,
+            }
           }
-        })
-
-
-        // --------------------------------
-        // SAVE ALL ROUTES
-        // --------------------------------
-
-        setAlternativeRoutes(routes)
-
-
-        // --------------------------------
-        // SELECT BEST ROUTE
-        // --------------------------------
-
-        // Start by assuming Route 1
-        // is the best route.
-
-        let bestRouteIndex = 0
-
-
-        // Compare all other routes
-
-        for (
-          let i = 1;
-          i < routes.length;
-          i++
-        ) {
-
-          const currentRoute = routes[i]
-
-          const bestRoute =
-            routes[bestRouteIndex]
-
-
-          // Primary objective:
-          //
-          // Choose the route with the
-          // lowest traffic-adjusted ETA.
-
-          if (
-            currentRoute.estimatedDuration <
-            bestRoute.estimatedDuration
-          ) {
-
-            bestRouteIndex = i
-
-          }
-
-
-          // Secondary objective:
-          //
-          // If travel times are exactly equal,
-          // choose the shorter route.
-
-          else if (
-            currentRoute.estimatedDuration ===
-              bestRoute.estimatedDuration &&
-            currentRoute.distance <
-              bestRoute.distance
-          ) {
-
-            bestRouteIndex = i
-
-          }
-        }
-
-
-        // Get the selected route
-
-        const bestRoute =
-          routes[bestRouteIndex]
-
-
-        // Save selected route index
-
-        setSelectedRouteIndex(
-          bestRouteIndex
         )
 
+      // ------------------------------------
+      // RANK ROUTES
+      // ------------------------------------
 
-        // Display selected route
+      const rankedRoutes =
+        processedRoutes
+          .sort((a, b) => {
 
-        setRoute(
-          bestRoute.coordinates
-        )
+            if (
+              a.estimatedDuration !==
+              b.estimatedDuration
+            ) {
 
+              return (
+                a.estimatedDuration -
+                b.estimatedDuration
+              )
+            }
 
-        // --------------------------------
-        // CALCULATE TRAFFIC-AWARE ETA
-        // --------------------------------
-
-        const durationMinutes =
-          Math.round(
-            bestRoute.estimatedDuration / 60
+            return (
+              a.distance -
+              b.distance
+            )
+          })
+          .map(
+            (routeOption, index) => ({
+              ...routeOption,
+              rank: index,
+            })
           )
 
-        setEta(durationMinutes)
+      setRoutes(
+        rankedRoutes
+      )
 
+      // ------------------------------------
+      // SELECT BEST ROUTE
+      // ------------------------------------
 
-        // --------------------------------
-        // CALCULATE DISTANCE
-        // --------------------------------
+      if (
+        rankedRoutes.length > 0
+      ) {
 
-        const distanceKm =
-          (
-            bestRoute.distance / 1000
-          ).toFixed(1)
-
-        setDistance(distanceKm)
-
-
-        // --------------------------------
-        // DISPLAY SELECTED ROUTE TRAFFIC
-        // --------------------------------
-
-        setTrafficLevel(
-          bestRoute.trafficLevel
+        setSelectedRouteId(
+          rankedRoutes[0].id
         )
 
-
-        // --------------------------------
-        // MARK ROUTE AS ACTIVE
-        // --------------------------------
-
-        setRouteStarted(true)
+        setRoute(
+          rankedRoutes[0].coordinates
+        )
       }
+
+      // ------------------------------------
+      // TEMPORARY JUNCTION DATA
+      // ------------------------------------
+
+      const simulatedJunctions = [
+        {
+          id: 1,
+          name: 'Junction 1',
+          status: 'notified',
+        },
+        {
+          id: 2,
+          name: 'Junction 2',
+          status: 'notified',
+        },
+        {
+          id: 3,
+          name: 'Junction 3',
+          status: 'pending',
+        },
+      ]
+
+      setJunctions(
+        simulatedJunctions
+      )
+
+      setDriversAlerted(
+        47
+      )
 
     } catch (error) {
 
-      console.error(error)
+      console.error(
+        'Route calculation failed:',
+        error
+      )
 
       alert(
-        'Could not find the route. Please check the locations and try again.'
+        error.message
       )
     }
   }
 
+  // ========================================
+  // SELECT ROUTE
+  // ========================================
+
+  const selectRoute = (
+    routeOption
+  ) => {
+
+    setSelectedRouteId(
+      routeOption.id
+    )
+
+    setRoute(
+      routeOption.coordinates
+    )
+
+    setRouteStarted(
+      false
+    )
+
+    setAmbulancePosition(
+      null
+    )
+  }
+
+  // ========================================
+  // SIMULATE AMBULANCE GPS MOVEMENT
+  // ========================================
+
+  useEffect(() => {
+
+    if (
+      !routeStarted ||
+      !route ||
+      route.length === 0
+    ) {
+
+      return
+    }
+
+    let currentIndex = 0
+
+    // Start at beginning
+    setAmbulancePosition(
+      route[0]
+    )
+
+    const movementTimer =
+      setInterval(() => {
+
+        currentIndex++
+
+        // --------------------------------
+        // DESTINATION REACHED
+        // --------------------------------
+
+        if (
+          currentIndex >=
+          route.length
+        ) {
+
+          clearInterval(
+            movementTimer
+          )
+
+          return
+        }
+
+        // --------------------------------
+        // UPDATE GPS POSITION
+        // --------------------------------
+
+        setAmbulancePosition(
+          route[currentIndex]
+        )
+
+      }, 1000)
+
+    // ------------------------------------
+    // CLEANUP
+    // ------------------------------------
+
+    return () => {
+
+      clearInterval(
+        movementTimer
+      )
+    }
+
+  }, [
+    route,
+    routeStarted,
+  ])
+
+  // ========================================
+  // MAP CENTER
+  // ========================================
+
+  const mapCenter =
+    startCoordinates ||
+    [12.9716, 77.5946]
+
+  // ========================================
+  // ROUTE COLORS
+  // ========================================
+
+  const getRouteColor = (
+    routeOption
+  ) => {
+
+    if (
+      routeOption.rank === 0
+    ) {
+
+      return '#00c853'
+    }
+
+    if (
+      routeOption.rank === 1
+    ) {
+
+      return '#ffd600'
+    }
+
+    return '#ff1744'
+  }
+
+  // ========================================
+  // START EMERGENCY ROUTE
+  // ========================================
+
+  const startEmergencyRoute = () => {
+
+    if (
+      !route ||
+      route.length === 0
+    ) {
+
+      return
+    }
+
+    setRouteStarted(
+      true
+    )
+  }
 
   return (
+
     <div className="app">
 
+      {/* ================================== */}
       {/* HEADER */}
+      {/* ================================== */}
 
       <header className="header">
 
@@ -357,407 +623,445 @@ function App() {
           </h1>
 
           <p>
-            Emergency Vehicle Traffic Coordination System
+            Emergency Vehicle Traffic
+            Coordination System
           </p>
-
-        </div>
-
-
-        <div className="status">
-
-          <span className="status-dot"></span>
-
-          System Online
 
         </div>
 
       </header>
 
+      {/* ================================== */}
+      {/* DASHBOARD */}
+      {/* ================================== */}
 
-      {/* MAIN DASHBOARD */}
+      <div className="dashboard">
 
-      <main className="dashboard">
+        {/* ================================= */}
+        {/* SIDEBAR */}
+        {/* ================================= */}
 
+        <aside className="sidebar">
 
-        {/* LEFT CONTROL PANEL */}
-
-        <section className="controls">
-
-          <h2 className="emergency-route-title">
+          <h2>
             Emergency Route
           </h2>
 
+          {/* START LOCATION */}
 
-          {/* AMBULANCE LOCATION */}
+          <LocationSearch
+            label="Ambulance Location"
+            placeholder="Enter ambulance location"
+            value={start}
+            onChange={(value) => {
 
-          <div className="input-group">
+              setStart(value)
 
-            <label>
-              Ambulance Location
-            </label>
+              setStartCoordinates(
+                null
+              )
+            }}
+            onSelect={(location) => {
 
-            <input
-              type="text"
-              placeholder="Enter starting location"
-              value={startLocation}
-              onChange={(event) =>
-                setStartLocation(
-                  event.target.value
-                )
-              }
-            />
+              setStart(
+                location.name
+              )
 
-          </div>
+              setStartCoordinates(
+                location.coordinates
+              )
+            }}
+          />
 
+          {/* DESTINATION */}
 
-          {/* HOSPITAL LOCATION */}
+          <LocationSearch
+            label="Destination Hospital"
+            placeholder="Enter hospital destination"
+            value={destination}
+            onChange={(value) => {
 
-          <div className="input-group">
+              setDestination(
+                value
+              )
 
-            <label>
-              Hospital Destination
-            </label>
+              setDestinationCoordinates(
+                null
+              )
+            }}
+            onSelect={(location) => {
 
-            <input
-              type="text"
-              placeholder="Enter hospital destination"
-              value={hospitalLocation}
-              onChange={(event) =>
-                setHospitalLocation(
-                  event.target.value
-                )
-              }
-            />
+              setDestination(
+                location.name
+              )
 
-          </div>
+              setDestinationCoordinates(
+                location.coordinates
+              )
+            }}
+          />
 
-
-          {/* ROUTE BUTTON */}
+          {/* CALCULATE ROUTE */}
 
           <button
             className="route-button"
-            onClick={getRoute}
+            onClick={
+              getRoute
+            }
           >
-            🚨 Start Emergency Route
+            Calculate Emergency Route
           </button>
 
-
-          {/* INFORMATION CARDS */}
-
-          <div className="info-cards">
-
-
-            {/* TRAFFIC */}
-
-            <div className="info-card">
-
-              <span>
-                🚦
-              </span>
-
-              <div>
-
-                <small>
-                  Traffic
-                </small>
-
-                <strong>
-                  {trafficLevel}
-                </strong>
-
-              </div>
-
-            </div>
-
-
-            {/* ETA */}
-
-            <div className="info-card">
-
-              <span>
-                ⏱️
-              </span>
-
-              <div>
-
-                <small>
-                  ETA
-                </small>
-
-                <strong>
-
-                  {eta !== null
-                    ? `${eta} min`
-                    : '-- min'}
-
-                </strong>
-
-              </div>
-
-            </div>
-
-
-            {/* DISTANCE */}
-
-            <div className="info-card">
-
-              <span>
-                📏
-              </span>
-
-              <div>
-
-                <small>
-                  Distance
-                </small>
-
-                <strong>
-
-                  {distance !== null
-                    ? `${distance} km`
-                    : '-- km'}
-
-                </strong>
-
-              </div>
-
-            </div>
-
-
-            {/* ROUTE STATUS */}
-
-            <div className="info-card">
-
-              <span>
-                🛣️
-              </span>
-
-              <div>
-
-                <small>
-                  Route
-                </small>
-
-                <strong>
-
-                  {routeStarted
-                    ? 'Route Active'
-                    : 'Not started'}
-
-                </strong>
-
-              </div>
-
-            </div>
-
-          </div>
-
-
-          {/* ROUTE ANALYSIS */}
-
-          {alternativeRoutes.length > 0 && (
-
-            <div className="route-comparison">
-
-              <h2>
-                🛣️ Route Analysis
-              </h2>
-
-
-              <p className="route-analysis-subtitle">
-                ResQRoute compared traffic,
-                travel time, and distance to
-                select the optimal route.
-              </p>
-
-
-              {alternativeRoutes.map(
-                (routeOption, index) => {
-
-                  const routeDistance =
-                    (
-                      routeOption.distance / 1000
-                    ).toFixed(1)
-
-
-                  const routeDuration =
-                    Math.round(
-                      routeOption.estimatedDuration /
-                      60
-                    )
-
-
-                  const isSelected =
-                    index ===
-                    selectedRouteIndex
-
-
-                  return (
-
-                    <div
-                      key={index}
-                      className={
-                        isSelected
-                          ? 'route-card selected-route'
-                          : 'route-card'
-                      }
-                    >
-
-
-                      {/* ROUTE HEADER */}
-
-                      <div className="route-card-header">
-
-                        <h3>
-                          Route {index + 1}
-                        </h3>
-
-
-                        {isSelected && (
-
-                          <span className="selected-badge">
-                            ⭐ Selected
-                          </span>
-
-                        )}
-
-                      </div>
-
-
-                      {/* ROUTE DETAILS */}
-
-                      <div className="route-details">
-
-                        <span>
-                          📏 {routeDistance} km
-                        </span>
-
-
-                        <span>
-                          ⏱️ {routeDuration} min
-                        </span>
-
-
-                        <span>
-                          🚦 {routeOption.trafficLevel}
-                        </span>
-
-                      </div>
-
-
-                      {/* TRAFFIC EFFECT */}
-
-                      <p className="traffic-effect">
-
-                        Traffic adjustment:
-                        {' '}
-                        ×
-                        {routeOption.trafficMultiplier}
-
-                      </p>
-
-
-                      {/* RECOMMENDED */}
-
-                      {isSelected && (
-
-                        <strong className="recommended-route">
-
-                          🚑 Recommended for ambulance
-
-                        </strong>
-
-                      )}
-
+          {/* START ROUTE */}
+
+          {route.length > 0 && (
+
+            <button
+              className="start-button"
+              onClick={
+                startEmergencyRoute
+              }
+            >
+              🚑 Start Emergency Route
+            </button>
+
+          )}
+
+          {/* ================================= */}
+          {/* ROUTE OPTIONS */}
+          {/* ================================= */}
+
+          {routes.length > 0 && (
+
+            <div className="route-options">
+
+              <h3>
+                Available Routes
+              </h3>
+
+              {routes.map(
+                (routeOption) => (
+
+                  <button
+                    key={
+                      routeOption.id
+                    }
+                    className={
+                      selectedRouteId ===
+                      routeOption.id
+                        ? 'route-card selected'
+                        : 'route-card'
+                    }
+                    onClick={() =>
+                      selectRoute(
+                        routeOption
+                      )
+                    }
+                  >
+
+                    <div>
+                      <strong>
+                        Route{' '}
+                        {routeOption.rank + 1}
+                      </strong>
                     </div>
 
-                  )
-                }
+                    <div>
+                      ⏱️ ETA:{' '}
+                      {
+                        routeOption
+                          .estimatedDuration
+                      } min
+                    </div>
+
+                    <div>
+                      📊 Traffic Score:{' '}
+                      {
+                        routeOption
+                          .trafficScore
+                      }
+                      /100
+                    </div>
+
+                    <div>
+                      📏 Distance:{' '}
+                      {(
+                        routeOption.distance /
+                        1000
+                      ).toFixed(2)}
+                      km
+                    </div>
+
+                  </button>
+
+                )
               )}
 
             </div>
 
           )}
 
-        </section>
+          {/* ================================= */}
+          {/* EMERGENCY CORRIDOR */}
+          {/* ================================= */}
 
+          <div className="corridor-panel">
 
+            <h3>
+              🚨 Emergency Corridor
+            </h3>
+
+            <p>
+              Route status:{' '}
+              {routeStarted
+                ? '🟢 Active'
+                : '⚪ Prepared'}
+            </p>
+
+            <p>
+              Traffic:{' '}
+              {routes.length > 0
+                ? '🟡 Simulated'
+                : '⚪ Unknown'}
+            </p>
+
+            {routes.length > 0 && (
+
+              <p>
+                ETA:{' '}
+                {
+                  routes.find(
+                    (r) =>
+                      r.id ===
+                      selectedRouteId
+                  )?.estimatedDuration
+                } min
+              </p>
+
+            )}
+
+          </div>
+
+          {/* ================================= */}
+          {/* CLEARANCE STATUS */}
+          {/* ================================= */}
+
+          <div className="clearance-panel">
+
+            <h3>
+              Clearance Status
+            </h3>
+
+            {junctions.map(
+              (junction) => (
+
+                <div
+                  key={
+                    junction.id
+                  }
+                  className="junction"
+                >
+
+                  <span>
+                    {junction.status ===
+                    'notified'
+                      ? '🟢'
+                      : '🟡'}
+                  </span>
+
+                  <span>
+                    {junction.name}
+                  </span>
+
+                  <span>
+                    {junction.status}
+                  </span>
+
+                </div>
+
+              )
+            )}
+
+          </div>
+
+          {/* ================================= */}
+          {/* DRIVER ALERTS */}
+          {/* ================================= */}
+
+          <div className="driver-alerts">
+
+            <h3>
+              📱 Driver Alerts
+            </h3>
+
+            <p>
+              Drivers alerted:{' '}
+              <strong>
+                {driversAlerted}
+              </strong>
+            </p>
+
+          </div>
+
+        </aside>
+
+        {/* ================================= */}
         {/* MAP */}
+        {/* ================================= */}
 
-        <section className="map-container">
+        <main className="map-container">
 
           <MapContainer
-            center={[12.9716, 77.5946]}
-            zoom={12}
-            className="map"
+            center={mapCenter}
+            zoom={13}
+            style={{
+              height: '100%',
+              width: '100%',
+            }}
           >
 
-            {/* Automatically fit map to route */}
-
-            <FitRoute route={route} />
-
-
-            {/* OpenStreetMap */}
+            {/* ============================= */}
+            {/* OPENSTREETMAP */}
+            {/* ============================= */}
 
             <TileLayer
-              attribution="&copy; OpenStreetMap contributors"
+              attribution='&copy; OpenStreetMap contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-
-            {/* AMBULANCE MARKER */}
+            {/* ============================= */}
+            {/* AMBULANCE START */}
+            {/* ============================= */}
 
             {startCoordinates && (
 
               <Marker
-                position={startCoordinates}
-                icon={ambulanceIcon}
+                position={
+                  startCoordinates
+                }
+                icon={
+                  ambulanceIcon
+                }
               >
 
                 <Popup>
-                  🚑 Ambulance Location
+                  🚑 Ambulance Start Location
                 </Popup>
 
               </Marker>
 
             )}
 
+            {/* ============================= */}
+            {/* HOSPITAL */}
+            {/* ============================= */}
 
-            {/* HOSPITAL MARKER */}
-
-            {hospitalCoordinates && (
+            {destinationCoordinates && (
 
               <Marker
-                position={hospitalCoordinates}
-                icon={hospitalIcon}
+                position={
+                  destinationCoordinates
+                }
+                icon={
+                  hospitalIcon
+                }
               >
 
                 <Popup>
-                  🏥 Hospital Destination
+                  🏥 Destination Hospital
                 </Popup>
 
               </Marker>
 
             )}
 
+            {/* ============================= */}
+            {/* ROUTES */}
+            {/* ============================= */}
 
-            {/* SELECTED ROUTE */}
+            {routes.map(
+              (routeOption) => (
 
-            {route && (
+                <Polyline
+                  key={
+                    routeOption.id
+                  }
+                  positions={
+                    routeOption.coordinates
+                  }
+                  pathOptions={{
+                    color:
+                      getRouteColor(
+                        routeOption
+                      ),
 
-              <Polyline
-                positions={route}
-                color="red"
-                weight={6}
+                    weight:
+                      selectedRouteId ===
+                      routeOption.id
+                        ? 8
+                        : 5,
+
+                    opacity:
+                      selectedRouteId ===
+                      routeOption.id
+                        ? 1
+                        : 0.65,
+                  }}
+                />
+
+              )
+            )}
+
+            {/* ============================= */}
+            {/* MOVING AMBULANCE */}
+            {/* ============================= */}
+
+            {ambulancePosition && (
+
+              <Marker
+                position={
+                  ambulancePosition
+                }
+                icon={
+                  movingAmbulanceIcon
+                }
+              >
+
+                <Popup>
+                  🚑 Ambulance
+                  <br />
+                  Live simulated GPS
+                </Popup>
+
+              </Marker>
+
+            )}
+
+            {/* ============================= */}
+            {/* DYNAMIC EMERGENCY CORRIDOR */}
+            {/* ============================= */}
+
+            {ambulancePosition && (
+
+              <Circle
+                center={
+                  ambulancePosition
+                }
+                radius={500}
+                pathOptions={{
+                  color: 'red',
+                  fillColor: 'red',
+                  fillOpacity: 0.15,
+                }}
               />
 
             )}
 
           </MapContainer>
 
-        </section>
+        </main>
 
-      </main>
+      </div>
 
     </div>
   )
