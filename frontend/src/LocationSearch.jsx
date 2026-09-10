@@ -10,14 +10,37 @@ function LocationSearch({
   const [suggestions, setSuggestions] = useState([])
   const [loading, setLoading] = useState(false)
 
+  // ========================================
+  // TRACK WHETHER USER SELECTED A SUGGESTION
+  // ========================================
+
+  const [locationSelected, setLocationSelected] =
+    useState(false)
+
+  // ========================================
+  // SEARCH LOCATIONS
+  // ========================================
+
   useEffect(() => {
+
+    // If the user just selected a location,
+    // don't search again.
+    if (locationSelected) {
+      return
+    }
+
+    // Don't search for very short text.
     if (value.trim().length < 3) {
+
       setSuggestions([])
+
       return
     }
 
     const timer = setTimeout(async () => {
+
       try {
+
         setLoading(true)
 
         const url =
@@ -27,44 +50,101 @@ function LocationSearch({
           `&limit=5` +
           `&countrycodes=in`
 
-        const response = await fetch(url)
+        const response =
+          await fetch(url)
 
         if (!response.ok) {
-          throw new Error('Location search failed')
+
+          throw new Error(
+            'Location search request failed'
+          )
         }
 
-        const data = await response.json()
+        const data =
+          await response.json()
 
         setSuggestions(data)
+
       } catch (error) {
+
         console.error(
           'Location search failed:',
           error
         )
 
         setSuggestions([])
+
       } finally {
+
         setLoading(false)
+
       }
+
     }, 1000)
 
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+    }
 
-  }, [value])
+  }, [
+    value,
+    locationSelected,
+  ])
 
-  const selectLocation = (suggestion) => {
-    onSelect({
-      name: suggestion.display_name,
-      coordinates: [
-        parseFloat(suggestion.lat),
-        parseFloat(suggestion.lon),
-      ],
-    })
+  // ========================================
+  // HANDLE USER TYPING
+  // ========================================
+
+  const handleInputChange = (event) => {
+
+    // The user is typing again,
+    // so we are no longer in the
+    // "location selected" state.
+    setLocationSelected(false)
 
     setSuggestions([])
+
+    onChange(
+      event.target.value
+    )
   }
 
+  // ========================================
+  // SELECT LOCATION
+  // ========================================
+
+  const selectLocation = (
+    suggestion
+  ) => {
+
+    setLocationSelected(true)
+
+    setSuggestions([])
+
+    setLoading(false)
+
+    onSelect({
+      name:
+        suggestion.display_name,
+
+      coordinates: [
+        parseFloat(
+          suggestion.lat
+        ),
+
+        parseFloat(
+          suggestion.lon
+        ),
+      ],
+    })
+  }
+
+  // ========================================
+  // USER INTERFACE
+  // ========================================
+
   return (
+
     <div className="location-search">
 
       <label>
@@ -75,42 +155,56 @@ function LocationSearch({
         type="text"
         placeholder={placeholder}
         value={value}
-        onChange={(event) =>
-          onChange(event.target.value)
+        onChange={
+          handleInputChange
         }
       />
 
       {loading && (
+
         <div className="search-status">
           Searching...
         </div>
+
       )}
 
       {suggestions.length > 0 && (
+
         <div className="suggestions">
 
-          {suggestions.map((suggestion) => (
-            <button
-              key={suggestion.place_id}
-              type="button"
-              className="suggestion"
-              onClick={() =>
-                selectLocation(suggestion)
-              }
-            >
+          {suggestions.map(
+            (suggestion) => (
 
-              <span className="suggestion-icon">
-                📍
-              </span>
+              <button
+                type="button"
+                key={
+                  suggestion.place_id
+                }
+                className="suggestion"
+                onClick={() =>
+                  selectLocation(
+                    suggestion
+                  )
+                }
+              >
 
-              <span>
-                {suggestion.display_name}
-              </span>
+                <span className="suggestion-icon">
+                  📍
+                </span>
 
-            </button>
-          ))}
+                <span>
+                  {
+                    suggestion.display_name
+                  }
+                </span>
+
+              </button>
+
+            )
+          )}
 
         </div>
+
       )}
 
     </div>

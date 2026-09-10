@@ -19,13 +19,13 @@ import LocationSearch from './LocationSearch'
 // CUSTOM MAP ICONS
 // ========================================
 
-// Ambulance icon
-const ambulanceIcon = L.divIcon({
+// Ambulance starting location pin
+const startPinIcon = L.divIcon({
   className: 'custom-map-icon',
   html: `
     <div
       style="
-        font-size: 32px;
+        font-size: 30px;
         width: 40px;
         height: 40px;
         display: flex;
@@ -33,7 +33,7 @@ const ambulanceIcon = L.divIcon({
         justify-content: center;
       "
     >
-      🚑
+      📍
     </div>
   `,
   iconSize: [40, 40],
@@ -125,11 +125,9 @@ function App() {
   // JUNCTION / DRIVER STATE
   // ========================================
 
-  const [junctions, setJunctions] =
-    useState([])
+  const [junctions, setJunctions] = useState([])
 
-  const [driversAlerted, setDriversAlerted] =
-    useState(0)
+  const [drivers, setDrivers] = useState([])
 
   // ========================================
   // GEOCODING
@@ -148,6 +146,7 @@ function App() {
       await fetch(url)
 
     if (!response.ok) {
+
       throw new Error(
         'Location search failed'
       )
@@ -157,6 +156,7 @@ function App() {
       await response.json()
 
     if (data.length === 0) {
+
       throw new Error(
         `Could not find location: ${location}`
       )
@@ -177,9 +177,15 @@ function App() {
     try {
 
       setRouteStarted(false)
+
       setAmbulancePosition(null)
+
       setRoutes([])
+
       setRoute([])
+
+      // Clear previous drivers
+      setDrivers([])
 
       // ------------------------------------
       // START LOCATION
@@ -415,37 +421,53 @@ function App() {
         setRoute(
           rankedRoutes[0].coordinates
         )
+
+        // ----------------------------------
+        // SIMULATED DRIVER POSITIONS
+        // ----------------------------------
+
+        const routeCoordinates =
+          rankedRoutes[0].coordinates
+
+        const driverPositions = [
+          routeCoordinates[
+            Math.floor(
+              routeCoordinates.length * 0.2
+            )
+          ],
+
+          routeCoordinates[
+            Math.floor(
+              routeCoordinates.length * 0.35
+            )
+          ],
+
+          routeCoordinates[
+            Math.floor(
+              routeCoordinates.length * 0.5
+            )
+          ],
+
+          routeCoordinates[
+            Math.floor(
+              routeCoordinates.length * 0.65
+            )
+          ],
+        ]
+
+        const simulatedDrivers =
+          driverPositions.map(
+            (position, index) => ({
+              id: index + 1,
+              position,
+              status: 'approaching',
+            })
+          )
+
+        setDrivers(
+          simulatedDrivers
+        )
       }
-
-      // ------------------------------------
-      // TEMPORARY JUNCTION DATA
-      // ------------------------------------
-
-      const simulatedJunctions = [
-        {
-          id: 1,
-          name: 'Junction 1',
-          status: 'notified',
-        },
-        {
-          id: 2,
-          name: 'Junction 2',
-          status: 'notified',
-        },
-        {
-          id: 3,
-          name: 'Junction 3',
-          status: 'pending',
-        },
-      ]
-
-      setJunctions(
-        simulatedJunctions
-      )
-
-      setDriversAlerted(
-        47
-      )
 
     } catch (error) {
 
@@ -555,6 +577,58 @@ function App() {
   ])
 
   // ========================================
+  // AUTOMATIC DRIVER ALERT DETECTION
+  // ========================================
+
+  useEffect(() => {
+
+    if (
+      !ambulancePosition ||
+      drivers.length === 0
+    ) {
+
+      return
+    }
+
+    setDrivers(
+      (currentDrivers) =>
+        currentDrivers.map(
+          (driver) => {
+
+            const distance =
+              L.latLng(
+                ambulancePosition
+              ).distanceTo(
+                L.latLng(
+                  driver.position
+                )
+              )
+
+            // --------------------------------
+            // DRIVER ENTERS 500 METRE
+            // EMERGENCY CORRIDOR
+            // --------------------------------
+
+            if (
+              distance <= 500
+            ) {
+
+              return {
+                ...driver,
+                status: 'alerted',
+              }
+            }
+
+            return driver
+          }
+        )
+    )
+
+  }, [
+    ambulancePosition,
+  ])
+
+  // ========================================
   // MAP CENTER
   // ========================================
 
@@ -605,6 +679,20 @@ function App() {
       true
     )
   }
+
+  // ========================================
+  // DRIVER ALERT COUNT
+  // ========================================
+
+  const driversAlerted =
+    drivers.filter(
+      (driver) =>
+        driver.status === 'alerted'
+    ).length
+
+  // ========================================
+  // USER INTERFACE
+  // ========================================
 
   return (
 
@@ -899,6 +987,8 @@ function App() {
               <strong>
                 {driversAlerted}
               </strong>
+              {' / '}
+              {drivers.length}
             </p>
 
           </div>
@@ -930,7 +1020,7 @@ function App() {
             />
 
             {/* ============================= */}
-            {/* AMBULANCE START */}
+            {/* AMBULANCE STARTING LOCATION */}
             {/* ============================= */}
 
             {startCoordinates && (
@@ -940,12 +1030,12 @@ function App() {
                   startCoordinates
                 }
                 icon={
-                  ambulanceIcon
+                  startPinIcon
                 }
               >
 
                 <Popup>
-                  🚑 Ambulance Start Location
+                  📍 Ambulance Starting Location
                 </Popup>
 
               </Marker>
@@ -1013,6 +1103,55 @@ function App() {
             )}
 
             {/* ============================= */}
+            {/* SIMULATED DRIVERS */}
+            {/* ============================= */}
+
+            {drivers.map(
+              (driver) => (
+
+                <Circle
+                  key={
+                    driver.id
+                  }
+                  center={
+                    driver.position
+                  }
+                  radius={40}
+                  pathOptions={{
+                    color:
+                      driver.status === 'alerted'
+                        ? 'green'
+                        : 'blue',
+
+                    fillColor:
+                      driver.status === 'alerted'
+                        ? 'green'
+                        : 'blue',
+
+                    fillOpacity: 0.6,
+                  }}
+                >
+
+                  <Popup>
+
+                    🚗 Driver {driver.id}
+
+                    <br />
+
+                    Status:{' '}
+
+                    {driver.status === 'alerted'
+                      ? '🟢 Alerted'
+                      : '🔵 Approaching'}
+
+                  </Popup>
+
+                </Circle>
+
+              )
+            )}
+
+            {/* ============================= */}
             {/* MOVING AMBULANCE */}
             {/* ============================= */}
 
@@ -1028,9 +1167,13 @@ function App() {
               >
 
                 <Popup>
+
                   🚑 Ambulance
+
                   <br />
+
                   Live simulated GPS
+
                 </Popup>
 
               </Marker>
@@ -1038,7 +1181,7 @@ function App() {
             )}
 
             {/* ============================= */}
-            {/* DYNAMIC EMERGENCY CORRIDOR */}
+            {/* EMERGENCY CORRIDOR */}
             {/* ============================= */}
 
             {ambulancePosition && (
