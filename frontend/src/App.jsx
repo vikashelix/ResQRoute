@@ -287,6 +287,9 @@ function App() {
   const [drivers, setDrivers] =
     useState([])
 
+  const [trafficLoading, setTrafficLoading] =
+    useState(false)
+
   // ========================================
   // GEOCODE LOCATION
   // ========================================
@@ -324,17 +327,248 @@ function App() {
   }
 
   // ========================================
+  // SAMPLE ROUTE POINTS FOR TRAFFIC
+  // ========================================
+
+  const sampleRoutePoints = (
+    routeCoordinates,
+    sampleCount = 4
+  ) => {
+    if (
+      !routeCoordinates ||
+      routeCoordinates.length === 0
+    ) {
+      return []
+    }
+
+    const points = []
+
+    for (
+      let i = 1;
+      i <= sampleCount;
+      i++
+    ) {
+      const progress =
+        i / (sampleCount + 1)
+
+      const index = Math.round(
+        progress *
+          (routeCoordinates.length - 1)
+      )
+
+      points.push(
+        routeCoordinates[index]
+      )
+    }
+
+    return points
+  }
+
+  // ========================================
+  // GET TRAFFIC FOR ONE POINT
+  // ========================================
+
+  const getTrafficForPoint = async (
+    point
+  ) => {
+    const [lat, lon] = point
+
+    const response = await fetch(
+      `/api/traffic?lat=${lat}&lon=${lon}`
+    )
+
+    if (!response.ok) {
+      throw new Error(
+        'Live traffic request failed'
+      )
+    }
+
+    return await response.json()
+  }
+
+  // ========================================
+  // GET LIVE TRAFFIC FOR ROUTE
+  // ========================================
+
+  const getRouteTraffic = async (
+    routeCoordinates
+  ) => {
+    const trafficPoints =
+      sampleRoutePoints(
+        routeCoordinates,
+        4
+      )
+
+    const trafficResults =
+      await Promise.all(
+        trafficPoints.map(
+          (point) =>
+            getTrafficForPoint(point)
+        )
+      )
+
+    const validResults =
+      trafficResults.filter(
+        (traffic) =>
+          Number.isFinite(
+            traffic.currentSpeed
+          ) &&
+          Number.isFinite(
+            traffic.freeFlowSpeed
+          ) &&
+          traffic.freeFlowSpeed > 0
+      )
+
+    if (validResults.length === 0) {
+      throw new Error(
+        'No valid live traffic data was returned'
+      )
+    }
+
+    // ======================================
+    // SPEED RATIO
+    // ======================================
+
+    const averageSpeedRatio =
+      validResults.reduce(
+        (sum, traffic) =>
+          sum +
+          traffic.currentSpeed /
+            traffic.freeFlowSpeed,
+        0
+      ) / validResults.length
+
+    // ======================================
+    // TRAVEL TIME RATIO
+    // ======================================
+
+    const travelTimeRatios =
+      validResults
+        .filter(
+          (traffic) =>
+            Number.isFinite(
+              traffic.currentTravelTime
+            ) &&
+            Number.isFinite(
+              traffic.freeFlowTravelTime
+            ) &&
+            traffic.freeFlowTravelTime >
+              0
+        )
+        .map(
+          (traffic) =>
+            traffic.currentTravelTime /
+            traffic.freeFlowTravelTime
+        )
+
+    let averageTravelTimeRatio = 1
+
+    if (
+      travelTimeRatios.length > 0
+    ) {
+      averageTravelTimeRatio =
+        travelTimeRatios.reduce(
+          (sum, ratio) =>
+            sum + ratio,
+          0
+        ) /
+        travelTimeRatios.length
+    }
+
+    // ======================================
+    // TRAFFIC SCORE
+    // ======================================
+    // 0   = free flow
+    // 100 = severe congestion
+
+    const trafficScore = Math.max(
+      0,
+      Math.min(
+        100,
+        Math.round(
+          (1 -
+            averageSpeedRatio) *
+            100
+        )
+      )
+    )
+
+    // ======================================
+    // TRAFFIC MULTIPLIER
+    // ======================================
+
+    let trafficMultiplier =
+      Math.max(
+        1,
+        Math.min(
+          2,
+          averageTravelTimeRatio
+        )
+      )
+
+    // ======================================
+    // ROAD CLOSURE
+    // ======================================
+
+    const hasRoadClosure =
+      validResults.some(
+        (traffic) =>
+          traffic.roadClosure === true
+      )
+
+    if (hasRoadClosure) {
+      trafficMultiplier = 2
+    }
+
+    return {
+      trafficScore,
+      trafficMultiplier,
+      hasRoadClosure,
+    }
+  }
+
+  // ========================================
+  // TRAFFIC LABEL
+  // ========================================
+
+  const getTrafficLabel = (
+    score
+  ) => {
+    if (score < 25) {
+      return 'Low'
+    }
+
+    if (score < 50) {
+      return 'Moderate'
+    }
+
+    if (score < 75) {
+      return 'Heavy'
+    }
+
+    return 'Severe'
+  }
+
+  // ========================================
   // CALCULATE EMERGENCY ROUTE
   // ========================================
 
   const getRoute = async () => {
+    if (trafficLoading) {
+      return
+    }
+
     try {
+      setTrafficLoading(true)
+
       setRouteStarted(false)
       setAmbulancePosition(null)
       setDrivers([])
       setJunctions([])
 
-      let startPoint = startCoordinates
+      let startPoint =
+        startCoordinates
+
       let destinationPoint =
         destinationCoordinates
 
@@ -342,7 +576,9 @@ function App() {
         startPoint =
           await geocodeLocation(start)
 
-        setStartCoordinates(startPoint)
+        setStartCoordinates(
+          startPoint
+        )
       }
 
       if (!destinationPoint) {
@@ -389,89 +625,51 @@ function App() {
       }
 
       // ======================================
-      // PROCESS ROUTES
+      // PROCESS ROUTES + LIVE TRAFFIC
       // ======================================
 
       const processedRoutes =
-        data.routes.map(
-          (osrmRoute, index) => {
-            const coordinates =
-              osrmRoute.geometry.coordinates.map(
-                ([
-                  longitude,
-                  latitude,
-                ]) => [
-                  latitude,
-                  longitude,
-                ]
-              )
-
-            const routeSpeed =
-              osrmRoute.distance /
-              osrmRoute.duration
-
-            let trafficScore
-
-            if (routeSpeed >= 14) {
-              trafficScore =
-                Math.max(
-                  10,
-                  Math.round(
-                    50 -
-                      (routeSpeed - 14) *
-                        4
-                  )
+        await Promise.all(
+          data.routes.map(
+            async (
+              osrmRoute,
+              index
+            ) => {
+              const coordinates =
+                osrmRoute.geometry.coordinates.map(
+                  ([
+                    longitude,
+                    latitude,
+                  ]) => [
+                    latitude,
+                    longitude,
+                  ]
                 )
-            } else if (
-              routeSpeed >= 8
-            ) {
-              trafficScore =
-                Math.round(
-                  50 +
-                    (14 - routeSpeed) *
-                      3.33
+
+              const traffic =
+                await getRouteTraffic(
+                  coordinates
                 )
-            } else {
-              trafficScore =
-                Math.min(
-                  100,
-                  Math.round(
-                    70 +
-                      (8 - routeSpeed) *
-                        5
-                  )
-                )
+
+              const estimatedDuration =
+                osrmRoute.duration *
+                traffic.trafficMultiplier
+
+              return {
+                id: index + 1,
+                coordinates,
+                distance:
+                  osrmRoute.distance,
+                duration:
+                  osrmRoute.duration,
+                estimatedDuration,
+                trafficScore:
+                  traffic.trafficScore,
+                hasRoadClosure:
+                  traffic.hasRoadClosure,
+              }
             }
-
-            let trafficMultiplier
-
-            if (
-              trafficScore < 40
-            ) {
-              trafficMultiplier = 1.6
-            } else if (
-              trafficScore < 70
-            ) {
-              trafficMultiplier = 1.2
-            } else {
-              trafficMultiplier = 0.9
-            }
-
-            const estimatedDuration =
-              osrmRoute.duration *
-              trafficMultiplier
-
-            return {
-              id: index + 1,
-              coordinates,
-              distance:
-                osrmRoute.distance,
-              duration:
-                osrmRoute.duration,
-              estimatedDuration,
-              trafficScore,
-            }
-          }
+          )
         )
 
       // ======================================
@@ -488,7 +686,10 @@ function App() {
                 b.distance
           )
           .map(
-            (routeItem, index) => ({
+            (
+              routeItem,
+              index
+            ) => ({
               ...routeItem,
               rank: index,
             })
@@ -512,7 +713,6 @@ function App() {
           bestRoute.coordinates
         )
       )
-
     } catch (error) {
       console.error(
         'Route calculation failed:',
@@ -523,6 +723,8 @@ function App() {
         error.message ||
           'Unable to calculate route.'
       )
+    } finally {
+      setTrafficLoading(false)
     }
   }
 
@@ -707,16 +909,31 @@ function App() {
               return driver
             }
 
-            const indexDifference =
-              Math.abs(
-                closestIndex -
-                  driver.routeIndex
+            const driverDistance =
+              L.latLng(
+                ambulancePosition
+              ).distanceTo(
+                L.latLng(
+                  driver.position
+                )
               )
 
             if (
               driver.status ===
                 'approaching' &&
-              indexDifference <= 10
+              closestIndex <
+                driver.routeIndex &&
+              driverDistance > 500
+            ) {
+              return driver
+            }
+
+            if (
+              driver.status ===
+                'approaching' &&
+              closestIndex <
+                driver.routeIndex &&
+              driverDistance <= 500
             ) {
               return {
                 ...driver,
@@ -728,8 +945,7 @@ function App() {
               driver.status ===
                 'alerted' &&
               closestIndex >=
-                driver.routeIndex -
-                  10
+                driver.routeIndex
             ) {
               return {
                 ...driver,
@@ -741,8 +957,8 @@ function App() {
               driver.status ===
                 'clearing' &&
               closestIndex >
-                driver.routeIndex +
-                  10
+                driver.routeIndex &&
+              driverDistance > 500
             ) {
               return {
                 ...driver,
@@ -1096,7 +1312,24 @@ function App() {
   let emergencyAlertColor =
     '#1976d2'
 
-  if (route.length > 0 && !routeStarted) {
+  if (
+    trafficLoading
+  ) {
+    emergencyAlertTitle =
+      '🔄 Analyzing Live Traffic'
+
+    emergencyAlertMessage =
+      'ResQRoute is checking live traffic conditions along the candidate emergency routes.'
+
+    emergencyAlertColor =
+      '#1976d2'
+  }
+
+  if (
+    route.length > 0 &&
+    !routeStarted &&
+    !trafficLoading
+  ) {
     emergencyAlertTitle =
       'Emergency Route Prepared'
 
@@ -1287,10 +1520,13 @@ function App() {
           onClick={getRoute}
           disabled={
             !start ||
-            !destination
+            !destination ||
+            trafficLoading
           }
         >
-          🚨 Calculate Emergency Route
+          {trafficLoading
+            ? '🔄 Analyzing Live Traffic...'
+            : '🚨 Calculate Emergency Route'}
         </button>
 
       </section>
@@ -1318,7 +1554,7 @@ function App() {
         <p>
           Traffic:{' '}
           <span>
-            🟡 Simulated
+            🟢 Live
           </span>
         </p>
 
@@ -1454,10 +1690,35 @@ function App() {
                 </div>
 
                 <div>
-                  Traffic:{' '}
-                  {
-                    routeOption.trafficScore
-                  }
+                  <strong>
+                    Traffic:{' '}
+                    {
+                      routeOption.trafficScore
+                    }
+                  </strong>
+
+                  <div
+                    style={{
+                      marginTop: '4px',
+                    }}
+                  >
+                    —{' '}
+                    {getTrafficLabel(
+                      routeOption.trafficScore
+                    )}
+                  </div>
+
+                  {routeOption.hasRoadClosure && (
+                    <div
+                      style={{
+                        color: '#d32f2f',
+                        fontWeight: 'bold',
+                        marginTop: '5px',
+                      }}
+                    >
+                      ⚠️ Closure reported on route
+                    </div>
+                  )}
                 </div>
 
               </div>
