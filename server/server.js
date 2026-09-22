@@ -29,8 +29,18 @@ app.get("/api/traffic", async (req, res) => {
     const response = await fetch(url);
 
     if (!response.ok) {
+      const errorText = await response.text();
+
+      console.error(
+        "TomTom error:",
+        response.status,
+        errorText
+      );
+
       return res.status(response.status).json({
         error: "TomTom API request failed",
+        status: response.status,
+        details: errorText,
       });
     }
 
@@ -39,8 +49,10 @@ app.get("/api/traffic", async (req, res) => {
     res.json({
       currentSpeed: data.flowSegmentData.currentSpeed,
       freeFlowSpeed: data.flowSegmentData.freeFlowSpeed,
-      currentTravelTime: data.flowSegmentData.currentTravelTime,
-      freeFlowTravelTime: data.flowSegmentData.freeFlowTravelTime,
+      currentTravelTime:
+        data.flowSegmentData.currentTravelTime,
+      freeFlowTravelTime:
+        data.flowSegmentData.freeFlowTravelTime,
       confidence: data.flowSegmentData.confidence,
       roadClosure: data.flowSegmentData.roadClosure,
     });
@@ -54,5 +66,7 @@ app.get("/api/traffic", async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`ResQRoute server running on http://localhost:${PORT}`);
+  console.log(
+    `ResQRoute server running on http://localhost:${PORT}`
+  );
 });
