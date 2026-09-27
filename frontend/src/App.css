@@ -279,8 +279,6 @@ input {
 
 /* =========================================================
    CALCULATE EMERGENCY ROUTE
-   IMPORTANT:
-   App.jsx uses className="route-button"
    ========================================================= */
 
 .route-button {
@@ -377,6 +375,137 @@ input {
 
 .emergency-card p span {
   font-weight: 600;
+}
+
+/* =========================================================
+   TRAFFIC SECTOR DASHBOARD
+   ========================================================= */
+
+.sector-dashboard {
+  position: relative;
+
+  overflow: visible;
+}
+
+.sector-grid {
+  position: relative;
+
+  overflow: visible;
+}
+
+/* =========================================================
+   SECTOR CARD
+   ========================================================= */
+
+.sector-card-wrapper {
+  position: relative;
+
+  min-width: 0;
+
+  overflow: visible;
+
+  z-index: 1;
+}
+
+.sector-card-wrapper:hover {
+  z-index: 1000;
+}
+
+.sector-card {
+  position: relative;
+
+  overflow: visible;
+
+  min-width: 0;
+
+  padding: 15px;
+
+  border-radius: 10px;
+
+  cursor: pointer;
+
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.sector-card:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 5px 12px rgba(15, 23, 42, 0.12);
+}
+
+/* =========================================================
+   SECTOR HOVER DETAILS
+   Appears ABOVE the sector card
+   Does NOT push the next row downward
+   ========================================================= */
+
+.sector-details-popup {
+  position: absolute;
+
+  left: 50%;
+
+  bottom: calc(100% + 10px);
+
+  transform:
+    translateX(-50%)
+    translateY(6px);
+
+  width: 290px;
+
+  max-width: calc(100vw - 40px);
+
+  padding: 14px;
+
+  background: white;
+
+  border: 1px solid #d1d5db;
+
+  border-radius: 10px;
+
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.15);
+
+  z-index: 2000;
+
+  opacity: 0;
+
+  visibility: hidden;
+
+  pointer-events: none;
+
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.sector-card:hover
+.sector-details-popup {
+  opacity: 1;
+
+  visibility: visible;
+
+  transform:
+    translateX(-50%)
+    translateY(0);
+}
+
+.sector-popup-title {
+  margin-bottom: 12px;
+
+  padding-bottom: 10px;
+
+  border-bottom: 1px solid #e5e7eb;
+
+  color: #111827;
+
+  font-size: 16px;
+
+  font-weight: 700;
+
+  text-align: center;
 }
 
 /* =========================================================
@@ -638,7 +767,6 @@ input {
 
 /* =========================================================
    START EMERGENCY ROUTE
-   Same visual style as Calculate button
    ========================================================= */
 
 .start-route-button {
@@ -685,8 +813,6 @@ input {
 .start-route-button:active:not(:disabled) {
   transform: translateY(0);
 }
-
-/* Emergency route is running */
 
 .start-route-button:disabled {
   background: #16a34a;
@@ -787,6 +913,11 @@ input {
     flex-direction: column;
 
     gap: 6px;
+  }
+
+  /* On smaller screens, keep popup usable */
+  .sector-details-popup {
+    width: 260px;
   }
 
   .map-section .leaflet-container {
