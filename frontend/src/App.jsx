@@ -2314,8 +2314,8 @@ function App() {
   return (
     <section
       style={{
-        width: '94%',
-        maxWidth: '1200px',
+        width: '100%',
+        maxWidth: '1500px',
         margin: '22px auto 0',
         padding: '18px 20px',
         borderRadius: '12px',
@@ -2563,9 +2563,9 @@ function App() {
 
       <section
         style={{
-          width: '94%',
+          width: '100%',
           maxWidth:
-            '1200px',
+            '1500px',
           margin:
             '22px auto 0',
           padding: '20px',
@@ -2636,9 +2636,9 @@ function App() {
         0 && (
           <section
             style={{
-              width: '94%',
+              width: '100%',
               maxWidth:
-                '1200px',
+                '1500px',
               margin:
                 '22px auto 0',
               padding: '20px',
@@ -3163,9 +3163,9 @@ function App() {
 
       <div
         style={{
-          width: '94%',
+          width: '100%',
           maxWidth:
-            '1200px',
+            '1500px',
           margin:
             '22px auto 0',
           display:

@@ -13,6 +13,7 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
+  width: 100%;
 }
 
 body {
@@ -29,6 +30,8 @@ body {
 
   background: #f1f5f9;
   color: #0f172a;
+
+  width: 100%;
 }
 
 button,
@@ -42,6 +45,7 @@ input {
 
 .app {
   min-height: 100vh;
+  width: 100%;
 
   background:
     radial-gradient(
@@ -60,6 +64,8 @@ input {
 
 .header {
   position: relative;
+
+  width: 100%;
 
   padding: 28px 40px;
 
@@ -180,7 +186,8 @@ input {
 .driver-card,
 .start-route-button,
 .map-section {
-  width: min(94%, 1200px);
+  width: 100%;
+  max-width: none;
 
   margin-left: auto;
   margin-right: auto;
@@ -225,11 +232,6 @@ input {
     0 8px 24px rgba(15, 23, 42, 0.06),
     0 1px 2px rgba(15, 23, 42, 0.04);
 
-  /*
-    IMPORTANT:
-    The dropdown must be allowed to extend outside
-    the control panel.
-  */
   overflow: visible;
 }
 
@@ -240,11 +242,6 @@ input {
 .location-search {
   position: relative;
 
-  /*
-    Each search box gets its own stacking context.
-    This prevents the ambulance dropdown from being
-    placed behind the hospital field.
-  */
   z-index: 300;
 
   width: 100%;
@@ -253,11 +250,6 @@ input {
 
   overflow: visible;
 }
-
-/*
-   If there are multiple location-search elements,
-   keep the ambulance search above the destination search.
-*/
 
 .location-search:first-child {
   z-index: 500;
@@ -335,11 +327,6 @@ input {
     0 0 0 3px rgba(37, 99, 235, 0.11);
 }
 
-/*
-   Make sure the actual input is always above
-   surrounding card elements.
-*/
-
 .location-search input:focus,
 .location-search input:active {
   z-index: 10;
@@ -352,10 +339,6 @@ input {
 .suggestions {
   position: absolute;
 
-  /*
-    The dropdown begins directly underneath the
-    complete search container.
-  */
   top: calc(100% + 6px);
 
   left: 0;
@@ -383,10 +366,6 @@ input {
   box-shadow:
     0 14px 32px rgba(15, 23, 42, 0.18);
 
-  /*
-    VERY IMPORTANT:
-    The dropdown must receive mouse clicks.
-  */
   pointer-events: auto;
 }
 
@@ -649,10 +628,6 @@ input {
   overflow: visible;
 }
 
-/* =========================================================
-   SECTOR CARD WRAPPER
-   ========================================================= */
-
 .sector-card-wrapper {
   position: relative;
 
@@ -666,10 +641,6 @@ input {
 .sector-card-wrapper:hover {
   z-index: 1000;
 }
-
-/* =========================================================
-   SECTOR CARD
-   ========================================================= */
 
 .sector-card {
   position: relative;
@@ -876,7 +847,8 @@ input {
 
   z-index: 10;
 
-  width: min(94%, 1200px);
+  width: 100%;
+  max-width: none;
 
   margin: 22px auto 0;
 
@@ -1576,6 +1548,7 @@ input {
   .map-section,
   .notification-dashboard {
     width: 94%;
+    max-width: none;
   }
 
   .control-panel {
@@ -1697,6 +1670,7 @@ input {
   .map-section,
   .start-route-button {
     width: 96%;
+    max-width: none;
   }
 
   .location-search {
