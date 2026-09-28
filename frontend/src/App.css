@@ -1,7 +1,7 @@
 /* =========================================================
    RESQROUTE
    Emergency Vehicle Traffic Coordination System
-   Clean Light Dashboard UI
+   UI POLISH — existing functionality preserved
    ========================================================= */
 
 * {
@@ -17,13 +17,18 @@ body,
 
 body {
   font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
     Arial,
     Helvetica,
     sans-serif;
 
   background: #f1f5f9;
-
-  color: #111827;
+  color: #0f172a;
 }
 
 button,
@@ -38,7 +43,15 @@ input {
 .app {
   min-height: 100vh;
 
-  background: #f1f5f9;
+  background:
+    radial-gradient(
+      circle at 50% -10%,
+      rgba(59, 130, 246, 0.07),
+      transparent 35%
+    ),
+    #f1f5f9;
+
+  overflow: visible;
 }
 
 /* =========================================================
@@ -46,60 +59,118 @@ input {
    ========================================================= */
 
 .header {
-  padding: 30px 40px;
+  position: relative;
 
-  background: #0f172a;
+  padding: 28px 40px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #0f172a 0%,
+      #172554 55%,
+      #0f172a 100%
+    );
 
   color: white;
 
-  border-bottom: 1px solid #cbd5e1;
+  border-bottom: 1px solid #1e293b;
+
+  box-shadow:
+    0 6px 20px rgba(15, 23, 42, 0.16);
+
+  overflow: hidden;
+}
+
+.header::after {
+  content: "";
+
+  position: absolute;
+
+  width: 320px;
+  height: 320px;
+
+  right: -130px;
+  top: -210px;
+
+  border-radius: 50%;
+
+  background: rgba(59, 130, 246, 0.12);
+
+  pointer-events: none;
 }
 
 .header h1 {
+  position: relative;
+  z-index: 1;
+
   margin: 0;
 
   font-size: 32px;
 
-  font-weight: 700;
+  line-height: 1.15;
+
+  letter-spacing: -0.5px;
+
+  font-weight: 800;
 }
 
 .header p {
-  margin: 8px 0 0;
+  position: relative;
+  z-index: 1;
+
+  margin: 9px 0 0;
 
   color: #cbd5e1;
 
-  font-size: 16px;
+  font-size: 15px;
+
+  line-height: 1.5;
 }
 
 .system-status {
-  display: flex;
+  position: relative;
+  z-index: 1;
+
+  display: inline-flex;
 
   align-items: center;
 
   gap: 8px;
 
-  margin-top: 20px;
+  margin-top: 17px;
 
-  color: #22c55e;
+  padding: 7px 11px;
 
-  font-size: 15px;
+  color: #86efac;
 
-  font-weight: 600;
+  background: rgba(34, 197, 94, 0.08);
+
+  border: 1px solid rgba(74, 222, 128, 0.2);
+
+  border-radius: 999px;
+
+  font-size: 13px;
+
+  font-weight: 700;
 }
 
 .status-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 
   display: inline-block;
 
   background: #22c55e;
 
   border-radius: 50%;
+
+  box-shadow:
+    0 0 0 4px rgba(34, 197, 94, 0.12),
+    0 0 10px rgba(34, 197, 94, 0.55);
 }
 
 /* =========================================================
-   MAIN CONTENT
+   MAIN CONTENT WIDTH
    ========================================================= */
 
 .control-panel,
@@ -109,12 +180,28 @@ input {
 .driver-card,
 .start-route-button,
 .map-section {
-  width: 94%;
-
-  max-width: 1200px;
+  width: min(94%, 1200px);
 
   margin-left: auto;
   margin-right: auto;
+}
+
+/* =========================================================
+   SHARED CARD LANGUAGE
+   ========================================================= */
+
+.control-panel,
+.emergency-card,
+.route-options,
+.clearance-card,
+.driver-card,
+.notification-dashboard,
+.map-section {
+  border: 1px solid #dbe3ee;
+
+  box-shadow:
+    0 4px 16px rgba(15, 23, 42, 0.055),
+    0 1px 2px rgba(15, 23, 42, 0.035);
 }
 
 /* =========================================================
@@ -122,18 +209,28 @@ input {
    ========================================================= */
 
 .control-panel {
+  position: relative;
+
+  z-index: 100;
+
   margin-top: 25px;
 
-  padding: 24px;
+  padding: 25px;
 
-  background: white;
+  background: rgba(255, 255, 255, 0.96);
 
-  border: 1px solid #d1d5db;
-
-  border-radius: 14px;
+  border-radius: 16px;
 
   box-shadow:
-    0 4px 15px rgba(15, 23, 42, 0.06);
+    0 8px 24px rgba(15, 23, 42, 0.06),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+
+  /*
+    IMPORTANT:
+    The dropdown must be allowed to extend outside
+    the control panel.
+  */
+  overflow: visible;
 }
 
 /* =========================================================
@@ -143,7 +240,35 @@ input {
 .location-search {
   position: relative;
 
-  margin-bottom: 20px;
+  /*
+    Each search box gets its own stacking context.
+    This prevents the ambulance dropdown from being
+    placed behind the hospital field.
+  */
+  z-index: 300;
+
+  width: 100%;
+
+  margin-bottom: 24px;
+
+  overflow: visible;
+}
+
+/*
+   If there are multiple location-search elements,
+   keep the ambulance search above the destination search.
+*/
+
+.location-search:first-child {
+  z-index: 500;
+}
+
+.location-search:nth-child(2) {
+  z-index: 400;
+}
+
+.location-search:last-of-type {
+  margin-bottom: 22px;
 }
 
 .location-search label {
@@ -151,35 +276,50 @@ input {
 
   margin-bottom: 8px;
 
-  color: #111827;
+  color: #1e293b;
 
-  font-size: 15px;
+  font-size: 18px;
 
-  font-weight: 700;
+  line-height: 1.3;
+
+  letter-spacing: 0.2px;
+
+  font-weight: 750;
 }
 
 .location-search input {
+  position: relative;
+
+  z-index: 2;
+
+  display: block;
+
   width: 100%;
 
   height: 52px;
 
-  padding: 0 14px;
+  padding: 0 15px;
 
-  color: #111827;
+  color: #0f172a;
 
-  background: white;
+  background: #ffffff;
 
   border: 1px solid #cbd5e1;
 
-  border-radius: 9px;
+  border-radius: 10px;
 
   outline: none;
 
-  font-size: 16px;
+  font-size: 15px;
 
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.location-search input:hover {
+  border-color: #94a3b8;
 }
 
 .location-search input::placeholder {
@@ -187,10 +327,22 @@ input {
 }
 
 .location-search input:focus {
+  background: #ffffff;
+
   border-color: #2563eb;
 
   box-shadow:
-    0 0 0 3px rgba(37, 99, 235, 0.12);
+    0 0 0 3px rgba(37, 99, 235, 0.11);
+}
+
+/*
+   Make sure the actual input is always above
+   surrounding card elements.
+*/
+
+.location-search input:focus,
+.location-search input:active {
+  z-index: 10;
 }
 
 /* =========================================================
@@ -200,29 +352,56 @@ input {
 .suggestions {
   position: absolute;
 
-  top: calc(100% + 5px);
+  /*
+    The dropdown begins directly underneath the
+    complete search container.
+  */
+  top: calc(100% + 6px);
 
   left: 0;
+
   right: 0;
 
-  z-index: 1000;
+  z-index: 10000;
+
+  width: 100%;
 
   max-height: 250px;
 
+  overflow-x: hidden;
+
   overflow-y: auto;
 
-  background: white;
+  padding: 4px 0;
 
-  border: 1px solid #cbd5e1;
+  background: #ffffff;
 
-  border-radius: 9px;
+  border: 1px solid #dbe3ee;
+
+  border-radius: 10px;
 
   box-shadow:
-    0 8px 25px rgba(15, 23, 42, 0.15);
+    0 14px 32px rgba(15, 23, 42, 0.18);
+
+  /*
+    VERY IMPORTANT:
+    The dropdown must receive mouse clicks.
+  */
+  pointer-events: auto;
 }
 
+/* =========================================================
+   INDIVIDUAL SUGGESTION
+   ========================================================= */
+
 .suggestion {
+  position: relative;
+
+  z-index: 10001;
+
   width: 100%;
+
+  min-height: 48px;
 
   display: flex;
 
@@ -232,9 +411,9 @@ input {
 
   padding: 12px 14px;
 
-  color: #111827;
+  color: #1e293b;
 
-  background: white;
+  background: #ffffff;
 
   border: 0;
 
@@ -242,39 +421,76 @@ input {
 
   cursor: pointer;
 
+  pointer-events: auto;
+
+  user-select: none;
+
   font-size: 14px;
+
+  line-height: 1.4;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .suggestion:hover {
   background: #eff6ff;
+
+  color: #1d4ed8;
+}
+
+.suggestion:active {
+  background: #dbeafe;
+
+  color: #1e40af;
+}
+
+.suggestion:focus {
+  background: #eff6ff;
+
+  color: #1d4ed8;
+
+  outline: none;
 }
 
 .suggestion-icon {
   flex-shrink: 0;
+
+  width: 22px;
+
+  text-align: center;
 }
+
+/* =========================================================
+   SEARCH STATUS
+   ========================================================= */
 
 .search-status {
   position: absolute;
 
-  top: calc(100% + 5px);
+  top: calc(100% + 6px);
 
   left: 0;
+
   right: 0;
 
-  z-index: 1000;
+  z-index: 10000;
 
   padding: 12px 14px;
 
   color: #475569;
 
-  background: white;
+  background: #ffffff;
 
-  border: 1px solid #cbd5e1;
+  border: 1px solid #dbe3ee;
 
-  border-radius: 9px;
+  border-radius: 10px;
 
   box-shadow:
-    0 8px 20px rgba(15, 23, 42, 0.12);
+    0 12px 28px rgba(15, 23, 42, 0.15);
+
+  pointer-events: none;
 }
 
 /* =========================================================
@@ -282,6 +498,10 @@ input {
    ========================================================= */
 
 .route-button {
+  position: relative;
+
+  z-index: 1;
+
   width: 100%;
 
   height: 58px;
@@ -290,38 +510,58 @@ input {
 
   border: none;
 
-  border-radius: 10px;
+  border-radius: 11px;
 
-  background: #e52525;
+  background:
+    linear-gradient(
+      135deg,
+      #ef4444,
+      #dc2626
+    );
 
   color: white;
 
-  font-size: 18px;
+  font-size: 17px;
 
-  font-weight: 700;
+  font-weight: 750;
+
+  letter-spacing: 0.1px;
 
   cursor: pointer;
 
   box-shadow:
-    0 5px 12px rgba(229, 37, 37, 0.18);
+    0 7px 16px rgba(220, 38, 38, 0.19);
 
   transition:
-    background 0.2s,
-    transform 0.15s,
-    box-shadow 0.2s;
+    background 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
 }
 
 .route-button:hover:not(:disabled) {
-  background: #c91d1d;
+  background:
+    linear-gradient(
+      135deg,
+      #f04444,
+      #c91d1d
+    );
 
   transform: translateY(-1px);
 
   box-shadow:
-    0 7px 16px rgba(229, 37, 37, 0.25);
+    0 9px 20px rgba(220, 38, 38, 0.25);
 }
 
 .route-button:active:not(:disabled) {
   transform: translateY(0);
+}
+
+.route-button:focus-visible,
+.start-route-button:focus-visible,
+.suggestion:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.25);
+
+  outline-offset: 2px;
 }
 
 .route-button:disabled {
@@ -339,42 +579,52 @@ input {
    ========================================================= */
 
 .emergency-card {
+  position: relative;
+
+  z-index: 10;
+
   margin-top: 22px;
 
-  padding: 22px;
+  padding: 24px;
 
-  background: white;
-
-  border: 1px solid #d1d5db;
+  background:
+    linear-gradient(
+      135deg,
+      #faf5ff 0%,
+      #ffffff 70%
+    );
 
   border-left: 5px solid #7c3aed;
 
-  border-radius: 12px;
+  border-radius: 14px;
 
   text-align: center;
-
-  box-shadow:
-    0 4px 15px rgba(15, 23, 42, 0.06);
 }
 
 .emergency-card h2 {
   margin: 0 0 16px;
 
-  color: #111827;
+  color: #0f172a;
 
   font-size: 22px;
+
+  letter-spacing: -0.2px;
 }
 
 .emergency-card p {
   margin: 8px 0;
 
-  color: #334155;
+  color: #475569;
 
-  font-size: 16px;
+  font-size: 15px;
+
+  line-height: 1.55;
 }
 
 .emergency-card p span {
-  font-weight: 600;
+  color: #1e293b;
+
+  font-weight: 700;
 }
 
 /* =========================================================
@@ -384,17 +634,23 @@ input {
 .sector-dashboard {
   position: relative;
 
+  z-index: 20;
+
   overflow: visible;
 }
 
 .sector-grid {
   position: relative;
 
+  display: grid;
+
+  gap: 12px;
+
   overflow: visible;
 }
 
 /* =========================================================
-   SECTOR CARD
+   SECTOR CARD WRAPPER
    ========================================================= */
 
 .sector-card-wrapper {
@@ -411,6 +667,10 @@ input {
   z-index: 1000;
 }
 
+/* =========================================================
+   SECTOR CARD
+   ========================================================= */
+
 .sector-card {
   position: relative;
 
@@ -420,26 +680,126 @@ input {
 
   padding: 15px;
 
-  border-radius: 10px;
+  border-radius: 11px;
 
   cursor: pointer;
 
+  border: 1px solid #dbe3ee;
+
+  background:
+    linear-gradient(
+      135deg,
+      #f8fafc 0%,
+      #ffffff 100%
+    );
+
+  color: #0f172a;
+
+  box-shadow:
+    0 2px 7px rgba(15, 23, 42, 0.045);
+
   transition:
     box-shadow 0.15s ease,
-    transform 0.15s ease;
+    transform 0.15s ease,
+    filter 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .sector-card:hover {
   transform: translateY(-2px);
 
+  filter: brightness(1.015);
+
   box-shadow:
-    0 5px 12px rgba(15, 23, 42, 0.12);
+    0 7px 16px rgba(15, 23, 42, 0.12);
+}
+
+/* =========================================================
+   TRAFFIC SECTOR COLORS
+   ========================================================= */
+
+.sector-card[data-status="Low"],
+.sector-card[data-status="low"] {
+  background:
+    linear-gradient(
+      135deg,
+      #f0fdf4 0%,
+      #ffffff 100%
+    );
+
+  border-color: #86efac;
+}
+
+.sector-card[data-status="Low"]:hover,
+.sector-card[data-status="low"]:hover {
+  border-color: #4ade80;
+
+  box-shadow:
+    0 7px 16px rgba(22, 163, 74, 0.14);
+}
+
+.sector-card[data-status="Moderate"],
+.sector-card[data-status="moderate"] {
+  background:
+    linear-gradient(
+      135deg,
+      #fefce8 0%,
+      #ffffff 100%
+    );
+
+  border-color: #fde68a;
+}
+
+.sector-card[data-status="Moderate"]:hover,
+.sector-card[data-status="moderate"]:hover {
+  border-color: #facc15;
+
+  box-shadow:
+    0 7px 16px rgba(202, 138, 4, 0.14);
+}
+
+.sector-card[data-status="Heavy"],
+.sector-card[data-status="heavy"] {
+  background:
+    linear-gradient(
+      135deg,
+      #fff7ed 0%,
+      #ffffff 100%
+    );
+
+  border-color: #fdba74;
+}
+
+.sector-card[data-status="Heavy"]:hover,
+.sector-card[data-status="heavy"]:hover {
+  border-color: #fb923c;
+
+  box-shadow:
+    0 7px 16px rgba(234, 88, 12, 0.15);
+}
+
+.sector-card[data-status="Severe"],
+.sector-card[data-status="severe"] {
+  background:
+    linear-gradient(
+      135deg,
+      #fef2f2 0%,
+      #ffffff 100%
+    );
+
+  border-color: #fca5a5;
+}
+
+.sector-card[data-status="Severe"]:hover,
+.sector-card[data-status="severe"]:hover {
+  border-color: #f87171;
+
+  box-shadow:
+    0 7px 16px rgba(220, 38, 38, 0.16);
 }
 
 /* =========================================================
    SECTOR HOVER DETAILS
-   Appears ABOVE the sector card
-   Does NOT push the next row downward
    ========================================================= */
 
 .sector-details-popup {
@@ -457,16 +817,16 @@ input {
 
   max-width: calc(100vw - 40px);
 
-  padding: 14px;
+  padding: 15px;
 
-  background: white;
+  background: #ffffff;
 
-  border: 1px solid #d1d5db;
+  border: 1px solid #dbe3ee;
 
-  border-radius: 10px;
+  border-radius: 11px;
 
   box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.15);
+    0 12px 30px rgba(15, 23, 42, 0.16);
 
   z-index: 2000;
 
@@ -481,8 +841,7 @@ input {
     transform 0.15s ease;
 }
 
-.sector-card:hover
-.sector-details-popup {
+.sector-card:hover .sector-details-popup {
   opacity: 1;
 
   visibility: visible;
@@ -499,13 +858,255 @@ input {
 
   border-bottom: 1px solid #e5e7eb;
 
-  color: #111827;
+  color: #0f172a;
 
-  font-size: 16px;
+  font-size: 15px;
 
-  font-weight: 700;
+  font-weight: 750;
 
   text-align: center;
+}
+
+/* =========================================================
+   EMERGENCY NOTIFICATION DASHBOARD
+   ========================================================= */
+
+.notification-dashboard {
+  position: relative;
+
+  z-index: 10;
+
+  width: min(94%, 1200px);
+
+  margin: 22px auto 0;
+
+  padding: 22px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #f0f7ff 0%,
+      #ffffff 72%
+    );
+
+  border-radius: 14px;
+
+  overflow: visible;
+}
+
+.notification-dashboard-header {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 12px;
+
+  margin-bottom: 16px;
+}
+
+.notification-dashboard-title {
+  margin: 0;
+
+  color: #0f172a;
+
+  font-size: 21px;
+
+  letter-spacing: -0.2px;
+}
+
+.notification-dashboard-subtitle {
+  margin: 6px 0 0;
+
+  color: #64748b;
+
+  font-size: 13px;
+
+  line-height: 1.4;
+}
+
+.notification-count {
+  padding: 7px 11px;
+
+  color: #1d4ed8;
+
+  background: #eff6ff;
+
+  border: 1px solid #bfdbfe;
+
+  border-radius: 999px;
+
+  font-size: 12px;
+
+  font-weight: 750;
+
+  white-space: nowrap;
+}
+
+.notification-list {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 10px;
+
+  max-height: 360px;
+
+  overflow-y: auto;
+
+  padding-right: 4px;
+}
+
+.notification-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.notification-list::-webkit-scrollbar-track {
+  background: #f1f5f9;
+
+  border-radius: 10px;
+}
+
+.notification-list::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+
+  border-radius: 10px;
+}
+
+.notification-list::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.notification-item {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 12px;
+
+  padding: 14px;
+
+  background: #f8fafc;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 10px;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.notification-item:hover {
+  background: #ffffff;
+
+  border-color: #cbd5e1;
+
+  transform: translateY(-1px);
+}
+
+.notification-icon {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 32px;
+
+  min-width: 32px;
+
+  height: 32px;
+
+  border-radius: 9px;
+
+  background: #ffffff;
+
+  font-size: 20px;
+}
+
+.notification-content {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.notification-top {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: flex-start;
+
+  gap: 10px;
+}
+
+.notification-title {
+  color: #0f172a;
+
+  font-size: 14px;
+
+  font-weight: 750;
+}
+
+.notification-time {
+  color: #64748b;
+
+  font-size: 11px;
+
+  white-space: nowrap;
+}
+
+.notification-message {
+  margin: 5px 0;
+
+  color: #475569;
+
+  font-size: 13px;
+
+  line-height: 1.55;
+}
+
+.notification-status {
+  font-size: 11px;
+
+  font-weight: 750;
+
+  letter-spacing: 0.15px;
+}
+
+.notification-status.sent {
+  color: #1976d2;
+}
+
+.notification-status.active {
+  color: #ef6c00;
+}
+
+.notification-status.completed {
+  color: #00a152;
+}
+
+.notification-status.warning {
+  color: #d32f2f;
+}
+
+.notification-empty {
+  padding: 22px;
+
+  color: #64748b;
+
+  background: #f8fafc;
+
+  border: 1px dashed #cbd5e1;
+
+  border-radius: 10px;
+
+  text-align: center;
+
+  font-size: 13px;
 }
 
 /* =========================================================
@@ -515,31 +1116,29 @@ input {
 .route-options {
   margin-top: 22px;
 
-  padding: 22px;
+  padding: 23px;
 
-  background: white;
+  background:
+    linear-gradient(
+      135deg,
+      #f8fbff 0%,
+      #ffffff 75%
+    );
 
-  border: 1px solid #d1d5db;
-
-  border-radius: 12px;
-
-  box-shadow:
-    0 4px 15px rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
 }
 
 .route-options h2 {
-  margin: 0 0 16px;
+  margin: 0 0 17px;
 
-  color: #111827;
+  color: #0f172a;
 
-  font-size: 22px;
+  font-size: 21px;
+
+  letter-spacing: -0.2px;
 
   text-align: center;
 }
-
-/* =========================================================
-   INDIVIDUAL ROUTE
-   ========================================================= */
 
 .route-option {
   display: flex;
@@ -558,14 +1157,15 @@ input {
 
   border: 2px solid #e2e8f0;
 
-  border-radius: 10px;
+  border-radius: 11px;
 
   cursor: pointer;
 
   transition:
-    border-color 0.2s,
-    background 0.2s,
-    transform 0.15s;
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
 }
 
 .route-option:last-child {
@@ -578,6 +1178,9 @@ input {
   border-color: #93c5fd;
 
   transform: translateY(-1px);
+
+  box-shadow:
+    0 4px 10px rgba(37, 99, 235, 0.07);
 }
 
 .route-option.selected {
@@ -586,7 +1189,7 @@ input {
   border-color: #16a34a;
 
   box-shadow:
-    0 2px 8px rgba(22, 163, 74, 0.12);
+    0 3px 10px rgba(22, 163, 74, 0.13);
 }
 
 .route-option strong {
@@ -594,9 +1197,9 @@ input {
 
   margin-bottom: 8px;
 
-  color: #111827;
+  color: #0f172a;
 
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .route-option p {
@@ -604,15 +1207,17 @@ input {
 
   color: #475569;
 
-  font-size: 14px;
+  font-size: 13px;
+
+  line-height: 1.45;
 }
 
 .route-option > div:last-child {
   color: #334155;
 
-  font-size: 14px;
+  font-size: 13px;
 
-  font-weight: 700;
+  font-weight: 750;
 
   white-space: nowrap;
 }
@@ -624,24 +1229,26 @@ input {
 .clearance-card {
   margin-top: 22px;
 
-  padding: 22px;
+  padding: 23px;
 
-  background: white;
+  background:
+    linear-gradient(
+      135deg,
+      #fffcf2 0%,
+      #ffffff 75%
+    );
 
-  border: 1px solid #d1d5db;
-
-  border-radius: 12px;
-
-  box-shadow:
-    0 4px 15px rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
 }
 
 .clearance-card h2 {
   margin: 0 0 16px;
 
-  color: #111827;
+  color: #0f172a;
 
-  font-size: 22px;
+  font-size: 21px;
+
+  letter-spacing: -0.2px;
 
   text-align: center;
 }
@@ -651,7 +1258,7 @@ input {
 
   color: #334155;
 
-  font-size: 17px;
+  font-size: 16px;
 
   text-align: center;
 }
@@ -662,11 +1269,9 @@ input {
   color: #64748b;
 
   text-align: center;
-}
 
-/* =========================================================
-   JUNCTION ROW
-   ========================================================= */
+  font-size: 13px;
+}
 
 .junction-row {
   display: flex;
@@ -679,17 +1284,27 @@ input {
 
   margin-top: 8px;
 
-  padding: 11px 14px;
+  padding: 12px 14px;
 
-  background: #f8fafc;
+  background: #ffffff;
 
   border: 1px solid #e2e8f0;
 
-  border-radius: 8px;
+  border-radius: 9px;
 
   color: #334155;
 
-  font-size: 14px;
+  font-size: 13px;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.junction-row:hover {
+  background: #f1f5f9;
+
+  border-color: #cbd5e1;
 }
 
 /* =========================================================
@@ -699,24 +1314,26 @@ input {
 .driver-card {
   margin-top: 22px;
 
-  padding: 22px;
+  padding: 23px;
 
-  background: white;
+  background:
+    linear-gradient(
+      135deg,
+      #f0fdf4 0%,
+      #ffffff 75%
+    );
 
-  border: 1px solid #d1d5db;
-
-  border-radius: 12px;
-
-  box-shadow:
-    0 4px 15px rgba(15, 23, 42, 0.06);
+  border-radius: 14px;
 }
 
 .driver-card h2 {
   margin: 0 0 16px;
 
-  color: #111827;
+  color: #0f172a;
 
-  font-size: 22px;
+  font-size: 21px;
+
+  letter-spacing: -0.2px;
 
   text-align: center;
 }
@@ -726,7 +1343,7 @@ input {
 
   color: #334155;
 
-  font-size: 17px;
+  font-size: 16px;
 
   text-align: center;
 }
@@ -735,11 +1352,9 @@ input {
   color: #64748b;
 
   text-align: center;
-}
 
-/* =========================================================
-   DRIVER ROW
-   ========================================================= */
+  font-size: 13px;
+}
 
 .driver-row {
   display: flex;
@@ -752,17 +1367,27 @@ input {
 
   margin-top: 8px;
 
-  padding: 11px 14px;
+  padding: 12px 14px;
 
-  background: #f8fafc;
+  background: #ffffff;
 
   border: 1px solid #e2e8f0;
 
-  border-radius: 8px;
+  border-radius: 9px;
 
   color: #334155;
 
-  font-size: 14px;
+  font-size: 13px;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.driver-row:hover {
+  background: #f1f5f9;
+
+  border-color: #cbd5e1;
 }
 
 /* =========================================================
@@ -780,34 +1405,46 @@ input {
 
   border: none;
 
-  border-radius: 10px;
+  border-radius: 11px;
 
-  background: #e52525;
+  background:
+    linear-gradient(
+      135deg,
+      #ef4444,
+      #dc2626
+    );
 
   color: white;
 
-  font-size: 18px;
+  font-size: 17px;
 
-  font-weight: 700;
+  font-weight: 750;
+
+  letter-spacing: 0.1px;
 
   cursor: pointer;
 
   box-shadow:
-    0 5px 12px rgba(229, 37, 37, 0.18);
+    0 7px 16px rgba(220, 38, 38, 0.19);
 
   transition:
-    background 0.2s,
-    transform 0.15s,
-    box-shadow 0.2s;
+    background 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
 }
 
 .start-route-button:hover:not(:disabled) {
-  background: #c91d1d;
+  background:
+    linear-gradient(
+      135deg,
+      #f04444,
+      #c91d1d
+    );
 
   transform: translateY(-1px);
 
   box-shadow:
-    0 7px 16px rgba(229, 37, 37, 0.25);
+    0 9px 20px rgba(220, 38, 38, 0.25);
 }
 
 .start-route-button:active:not(:disabled) {
@@ -815,14 +1452,19 @@ input {
 }
 
 .start-route-button:disabled {
-  background: #16a34a;
+  background:
+    linear-gradient(
+      135deg,
+      #22c55e,
+      #16a34a
+    );
 
   color: white;
 
   cursor: default;
 
   box-shadow:
-    0 5px 12px rgba(22, 163, 74, 0.18);
+    0 6px 15px rgba(22, 163, 74, 0.17);
 }
 
 /* =========================================================
@@ -830,26 +1472,30 @@ input {
    ========================================================= */
 
 .map-section {
+  position: relative;
+
+  z-index: 1;
+
   margin-top: 22px;
 
   margin-bottom: 40px;
 
   overflow: hidden;
 
-  background: white;
+  background: #ffffff;
 
-  border: 1px solid #d1d5db;
-
-  border-radius: 12px;
+  border-radius: 14px;
 
   box-shadow:
-    0 4px 15px rgba(15, 23, 42, 0.08);
+    0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
 .map-section .leaflet-container {
   width: 100%;
 
   height: 600px;
+
+  background: #dbeafe;
 }
 
 /* =========================================================
@@ -857,16 +1503,51 @@ input {
    ========================================================= */
 
 .leaflet-popup-content {
+  margin: 12px 14px;
+
   font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
     Arial,
     Helvetica,
     sans-serif;
 
-  font-size: 14px;
+  font-size: 13px;
+
+  line-height: 1.5;
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 8px;
+  border-radius: 10px;
+
+  box-shadow:
+    0 8px 22px rgba(15, 23, 42, 0.18);
+}
+
+.leaflet-popup-tip {
+  box-shadow: none;
+}
+
+/* =========================================================
+   LEAFLET CONTROLS
+   ========================================================= */
+
+.leaflet-control-zoom a {
+  color: #1e293b !important;
+
+  border-color: #dbe3ee !important;
+
+  background: #ffffff !important;
+}
+
+.leaflet-control-zoom a:hover {
+  color: #2563eb !important;
+
+  background: #eff6ff !important;
 }
 
 /* =========================================================
@@ -882,18 +1563,54 @@ input {
     font-size: 27px;
   }
 
+  .header p {
+    font-size: 14px;
+  }
+
   .control-panel,
   .emergency-card,
   .route-options,
   .clearance-card,
   .driver-card,
   .start-route-button,
-  .map-section {
+  .map-section,
+  .notification-dashboard {
     width: 94%;
   }
 
   .control-panel {
     padding: 18px;
+  }
+
+  .emergency-card,
+  .route-options,
+  .clearance-card,
+  .driver-card,
+  .notification-dashboard {
+    padding: 18px;
+  }
+
+  .location-search {
+    margin-bottom: 20px;
+  }
+
+  .location-search label {
+    font-size: 17px;
+  }
+
+  .location-search input {
+    height: 50px;
+  }
+
+  .suggestions,
+  .search-status {
+    max-height: 220px;
+  }
+
+  .suggestion {
+    min-height: 46px;
+
+    padding: 11px 13px;
   }
 
   .route-option {
@@ -915,12 +1632,108 @@ input {
     gap: 6px;
   }
 
-  /* On smaller screens, keep popup usable */
   .sector-details-popup {
     width: 260px;
+
+    max-width: calc(100vw - 30px);
+  }
+
+  .notification-dashboard {
+    padding: 18px;
+  }
+
+  .notification-dashboard-header {
+    align-items: flex-start;
+
+    flex-direction: column;
+  }
+
+  .notification-dashboard-title {
+    font-size: 20px;
+  }
+
+  .notification-top {
+    flex-direction: column;
+
+    gap: 4px;
+  }
+
+  .notification-time {
+    white-space: normal;
+  }
+
+  .notification-item {
+    padding: 11px;
   }
 
   .map-section .leaflet-container {
     height: 500px;
+  }
+}
+
+/* =========================================================
+   SMALL MOBILE
+   ========================================================= */
+
+@media (max-width: 450px) {
+  .header {
+    padding: 21px 16px;
+  }
+
+  .header h1 {
+    font-size: 24px;
+  }
+
+  .header p {
+    font-size: 13px;
+  }
+
+  .control-panel,
+  .emergency-card,
+  .route-options,
+  .clearance-card,
+  .driver-card,
+  .notification-dashboard,
+  .map-section,
+  .start-route-button {
+    width: 96%;
+  }
+
+  .location-search {
+    margin-bottom: 18px;
+  }
+
+  .location-search label {
+    font-size: 16px;
+  }
+
+  .location-search input {
+    height: 48px;
+
+    font-size: 14px;
+  }
+
+  .suggestions,
+  .search-status {
+    max-height: 200px;
+  }
+
+  .suggestion {
+    min-height: 44px;
+
+    padding: 10px 12px;
+
+    font-size: 13px;
+  }
+
+  .map-section .leaflet-container {
+    height: 440px;
+  }
+
+  .route-button,
+  .start-route-button {
+    height: 54px;
+
+    font-size: 16px;
   }
 }
